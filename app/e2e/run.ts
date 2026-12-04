@@ -4,6 +4,8 @@
 //   pnpm --filter @shroud/app dev                                            (terminal 2)
 //   node e2e/run.ts                                                          (terminal 3)
 //
+// With APP_URL and APP_DIST set it tests a production build on a static server instead.
+//
 // It sets up a fresh pool, then walks three people through opening accounts, a deposit, a hidden
 // payment, a pay run and collecting, checks the auditor view, and photographs each screen.
 import { execFileSync } from 'node:child_process';
@@ -31,6 +33,14 @@ const carol = privateKeyToAccount(carolKey).address;
 console.log('setting up a pool on the fork');
 execFileSync('node', ['scripts/dev-fork.ts', alice, bob, carol], { cwd: path.join(root, 'sdk'), stdio: 'ignore' });
 const operatorKey = fs.readFileSync(path.join(root, 'deployments/local-operator.key'), 'utf8').trim();
+
+// To test the production build in place of the dev server, serve a folder with any static file
+// server, then set APP_URL to its address and APP_DIST to the folder. The build is made here,
+// after the setup, because the pool addresses are compiled into it.
+if (process.env.APP_DIST) {
+  console.log('building the app into ' + process.env.APP_DIST);
+  execFileSync('npx', ['vite', 'build', '--outDir', process.env.APP_DIST, '--emptyOutDir'], { cwd: path.join(root, 'app'), stdio: 'ignore' });
+}
 
 const browser = await chromium.launch();
 const errors: string[] = [];

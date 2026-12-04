@@ -13,6 +13,9 @@ const isolation = {
 };
 
 export default defineConfig({
+  // Relative asset paths, so one build runs from any folder or origin: a web host, a local
+  // file server, or a DeWEB container. Routing uses the URL hash, so no server rules are needed.
+  base: './',
   plugins: [react()],
   resolve: { alias: { '@sdk': path.resolve(here, '../sdk/src'), '@deployments': path.resolve(here, '../deployments') } },
   optimizeDeps: {
