@@ -1,32 +1,25 @@
 // The account: hidden balance, payments waiting to be collected, and the ledger.
 import { useState } from 'react';
-import { EXPLORER } from '../lib/deployment.ts';
 import { money, shortAddress, when } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
 import { Arrow, Envelope, Money, Steps } from '../ui.tsx';
 
 /** Shown after connecting, before the wallet has signed the key message. */
 export function Unlock() {
-  const { unlock, busy, wallet, error } = useStore();
+  const { unlock, busy, error } = useStore();
   return (
     <div className="page-head narrow gate">
-      <span className="kicker">One signature</span>
       <h1>
         Unlock your <em className="serif">account.</em>
       </h1>
-      <p className="lede">
-        Your wallet signs one message. That signature is the key to your hidden balance. It is free, it sends no transaction, and it never leaves this page.
-      </p>
-      <div className="note small" style={{ marginTop: 8 }}>
-        Sign in with the same wallet every time. A different wallet opens a different account. Only sign this message on a Shroud site you trust.
-      </div>
+      <p className="lede">Your wallet signs one message. It is free and sends no transaction.</p>
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={unlock} disabled={busy}>
           {busy ? 'Waiting for your wallet' : 'Sign to unlock'}
           {busy ? null : <Arrow />}
         </button>
-        <span className="small muted addr">{wallet ? shortAddress(wallet.address) : ''}</span>
       </div>
+      <p className="small muted">Use the same wallet every time, and only sign this on a Shroud site you trust.</p>
       {error ? <p className="hint bad">{error}</p> : null}
     </div>
   );
@@ -37,13 +30,10 @@ export function OpenAccount() {
   const { register, busy, error, symbol } = useStore();
   return (
     <div className="page-head narrow gate">
-      <span className="kicker">One transaction</span>
       <h1>
         Open your <em className="serif">account.</em>
       </h1>
-      <p className="lede">
-        This publishes your encryption key on X Layer so people can pay you in {symbol}. It is one small transaction and it reveals nothing about your balance.
-      </p>
+      <p className="lede">One small transaction, so people can pay you in {symbol}. It reveals nothing about your balance.</p>
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={register} disabled={busy}>
           {busy ? 'Opening your account' : 'Open my account'}
@@ -95,7 +85,7 @@ export function Home() {
     <div className="stack-lg">
       <div className="cols">
         <div className="stack">
-          <Envelope from={<>Shroud account<br />{symbol} on X Layer</>} postmark={view.account.verified ? 'Verified' : undefined}>
+          <Envelope from={<>{symbol} on X Layer</>} postmark={view.account.verified ? 'Verified' : undefined}>
             <div className="small muted">Held for</div>
             <div className="to addr">{shortAddress(view.address)}</div>
             <div className="small muted" style={{ marginTop: 8 }}>
@@ -117,7 +107,7 @@ export function Home() {
             </a>
           </div>
           <p className="small muted">
-            Press the covered amount to show it for a few seconds. In your wallet, not in Shroud: <span className="num">{walletBalance === undefined ? '…' : money(walletBalance)}</span> {symbol}.
+            In your wallet: <span className="num">{walletBalance === undefined ? '…' : money(walletBalance)}</span> {symbol}
           </p>
         </div>
 
@@ -132,7 +122,7 @@ export function Home() {
               </div>
               <div className="sheet-pad stack">
                 <p>
-                  <Money value={readable.reduce((a, e) => a + e.amount!, 0n)} unit={symbol} covered /> has arrived and is not in your balance yet. Collecting it takes one proof and one transaction.
+                  <Money value={readable.reduce((a, e) => a + e.amount!, 0n)} unit={symbol} covered /> has arrived and is not in your balance yet.
                 </p>
                 {stage ? (
                   <Steps stage={stage} labels={{ reading: 'Reading your account', proving: 'Sealing your new balance', signing: 'Confirm in your wallet', confirming: 'Waiting for X Layer' }} />
@@ -141,7 +131,6 @@ export function Home() {
                     <button className="btn" onClick={collect} data-testid="collect">
                       Collect into my balance
                     </button>
-                    <span className="small muted">You can also just pay or withdraw. Waiting payments are collected first.</span>
                   </div>
                 )}
                 {problem ? <p className="hint bad">{problem}</p> : null}
@@ -152,10 +141,9 @@ export function Home() {
           <section className="sheet">
             <div className="sheet-head">
               <h2>Ledger</h2>
-              <span className="small muted">Amounts are covered on chain. Only you see them here.</span>
             </div>
             {lines.length === 0 ? (
-              <p className="empty">Nothing yet. Deposit {symbol} to start, or share your address so someone can pay you.</p>
+              <p className="empty">Nothing yet. Deposit {symbol} to start.</p>
             ) : (
               <table className="ledger">
                 <thead>
@@ -186,12 +174,6 @@ export function Home() {
             )}
           </section>
 
-          <p className="small muted">
-            Withdrawn so far: <span className="num">{money(view.withdrawn)}</span> {symbol}. Pool:{' '}
-            <a href={EXPLORER + '/address/' + pool.address} target="_blank" rel="noreferrer">
-              {shortAddress(pool.address)}
-            </a>
-          </p>
         </div>
       </div>
     </div>

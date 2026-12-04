@@ -107,14 +107,31 @@ export function Steps({ stage, labels }: { stage: Stage; labels: Partial<Record<
   );
 }
 
+/** The mark: a coin drawn in the same stripes as a covered amount, with one stripe lit. */
+export function Mark() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <clipPath id="shroud-mark">
+          <circle cx="32" cy="32" r="26" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#shroud-mark)">
+        <rect y="7" width="64" height="7" fill="currentColor" />
+        <rect y="18" width="64" height="7" fill="currentColor" />
+        <rect y="29" width="64" height="7" fill="var(--ember)" />
+        <rect y="40" width="64" height="7" fill="currentColor" />
+        <rect y="51" width="64" height="7" fill="currentColor" />
+      </g>
+    </svg>
+  );
+}
+
 export function Wordmark() {
   return (
     <a className="wordmark" href="#/" aria-label="Shroud, home">
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M3 10q6.5-5 13 0t13 0M3 22q6.5-5 13 0t13 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-        <path d="M3 16q6.5-5 13 0t13 0" stroke="var(--ember)" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
-      shroud
+      <Mark />
+      Shroud
     </a>
   );
 }

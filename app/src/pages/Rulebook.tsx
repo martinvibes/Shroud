@@ -28,7 +28,6 @@ export function Rulebook() {
   const verdict = table[index];
   const why = reasons(factsFromBits(bits));
   const allowed = table.filter(Boolean).length;
-  const possibleAllowed = table.filter((ok, v) => ok && !never(v)).length;
   const flip = (i: number) => {
     setChain(undefined);
     setBits((b) => b.map((v, k) => (k === i ? 1 - v : v)));
@@ -66,9 +65,7 @@ export function Rulebook() {
         <h1>
           The <em className="serif">rulebook.</em>
         </h1>
-        <p className="lede">
-          Every hidden payment must pass this circuit. It takes eight yes or no facts and gives one answer. It is stored on X Layer through TapeOut, anyone can read it, and nobody can change it.
-        </p>
+        <p className="lede">Every hidden payment must pass this circuit: eight facts in, one answer out.</p>
       </div>
 
       <div className="stack-lg">
@@ -152,10 +149,7 @@ export function Rulebook() {
                     />
                   ))}
                 </div>
-                <p className="small muted">
-                  Each square is one combination of the eight facts. Green is allowed. Striped squares cannot occur, because an amount over the second limit is always over the first. That leaves {possibleAllowed} allowed
-                  and {192 - possibleAllowed} refused. Press a square to load it.
-                </p>
+                <p className="small muted">Each square is one combination of the eight facts. Green is allowed, striped cannot occur. Press one to load it.</p>
               </div>
             </section>
 

@@ -65,7 +65,7 @@ type Props = {
 };
 
 /** The size of the written text for a canvas of this size. The hero's layout uses the same rule. */
-export const veilTextSize = (w: number, h: number): number => Math.min(w * (w < 700 ? 0.215 : 0.185), h * 0.27);
+export const veilTextSize = (w: number, h: number): number => Math.min(w * (w < 700 ? 0.215 : 0.17), h * 0.26);
 
 export function Veil({ text, drive, className, center = [0.5, 0.5], fade = false }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -137,7 +137,8 @@ export function Veil({ text, drive, className, center = [0.5, 0.5], fade = false
       const mix = s - Math.floor(s);
       // Dunes are lower and wider than a ridge.
       const lift = gap * (5.4 - 2.2 * d.soften) * d.relief;
-      const sway = gap * (0.26 + 0.4 * d.soften * d.relief);
+      // Almost still while flat, so the written stripes stay straight. It billows once it is lifted.
+      const sway = gap * (text ? 0.07 + 0.55 * d.relief * (0.4 + 0.6 * d.soften) : 0.26);
       // Lying flat, the written lines are thick stripes. Lifted, they thin out to the cloth's own weight.
       const flat = (1 - d.relief) * (1 - d.soften);
       const stripe = 1 + (gap * 0.44 - 1) * flat;
@@ -148,9 +149,9 @@ export function Veil({ text, drive, className, center = [0.5, 0.5], fade = false
       ctx.lineJoin = 'round';
       for (let r = 0; r < rows; r++) {
         const y0 = r * gap;
-        const top = fade ? Math.min(1, Math.max(0, (y0 - h * 0.3) / (h * 0.3))) : 1;
+        const top = fade ? Math.min(1, Math.max(0, (y0 - h * 0.42) / (h * 0.2))) : 1;
         const edge = top * top * (fade ? Math.min(1, (h - y0) / (h * 0.07)) : 1);
-        const alpha = (fade ? 0.025 : 0.1) + (fade ? 0.24 : 0.12) * edge;
+        const alpha = (fade ? 0 : 0.1) + (fade ? 0.22 : 0.12) * edge;
         let ridge = 0;
         ctx.beginPath();
         for (let c = 0; c < cols; c++) {

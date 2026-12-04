@@ -71,7 +71,7 @@ export function App() {
 
   return (
     <>
-      <header className={'top' + (front ? '' : ' solid') + (overLight ? ' light' : '')}>
+      <header className={'top solid' + (overLight ? ' light' : '')}>
         <Wordmark />
         <div className="top-end">
           {deployment && deployment.pools.length > 1 ? (
@@ -83,17 +83,29 @@ export function App() {
               ))}
             </div>
           ) : null}
-          <span className={'pill' + (isLocal ? ' warn' : '')}>
-            <span className="dot" />
-            {isLocal ? 'Local fork' : 'X Layer'}
-          </span>
+          {wallet ? null : (
+            <nav className="top-links" aria-label="Sections">
+              <a href="#/rulebook" aria-current={path === '/rulebook' ? 'page' : undefined}>
+                Rulebook
+              </a>
+              <a href="#/auditor" aria-current={path === '/auditor' ? 'page' : undefined}>
+                Auditor
+              </a>
+            </nav>
+          )}
+          {isLocal ? (
+            <span className="pill warn">
+              <span className="dot" />
+              Local fork
+            </span>
+          ) : null}
           {wallet ? (
             <button className="pill addr" onClick={disconnect} title="Disconnect">
               <span className="dot" />
               {shortAddress(wallet.address)}
             </button>
           ) : (
-            <button className="btn plain" onClick={openConnect} style={{ minHeight: 36, padding: '0 16px', fontSize: '0.875rem' }}>
+            <button className="btn small" onClick={openConnect}>
               Connect
             </button>
           )}
@@ -115,7 +127,7 @@ export function App() {
         </div>
       )}
 
-      <Dock path={path} />
+      {wallet ? <Dock path={path} /> : null}
       {connecting ? <ConnectDialog onClose={() => setConnecting(false)} /> : null}
       {toast ? (
         <div className="toast" role="status">

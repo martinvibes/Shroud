@@ -93,7 +93,7 @@ export function Pay() {
         </span>
         <h1>Sent</h1>
         <p className="lede">
-          You paid {shortAddress(receipt.to)} <Money value={receipt.amount} unit={symbol} />. The chain shows that you paid them. The amount is covered.
+          You paid {shortAddress(receipt.to)} <Money value={receipt.amount} unit={symbol} />.
         </p>
         <dl className="facts" style={{ marginTop: 12 }}>
           <dt>On the chain</dt>
@@ -156,7 +156,7 @@ export function Pay() {
           <div className="field">
             <label htmlFor="memo">Memo for the auditor</label>
             <input id="memo" className="input" placeholder={facts?.OVER_T1 ? 'Required for this amount' : 'Optional'} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={64} />
-            <span className="hint">Encrypted. Only the auditor can read it. The recipient cannot.</span>
+            <span className="hint">Only the auditor can read it.</span>
           </div>
           {blocker ? <p className="hint bad">{blocker}</p> : null}
           {stage ? (
@@ -176,9 +176,9 @@ export function Pay() {
               {verdict === undefined ? null : <Stamp allow={verdict} />}
             </div>
             {verdict === undefined ? (
-              <p className="muted">Enter an amount and the rulebook's answer appears here, before anything is sent.</p>
+              <p className="muted">Enter an amount to see the answer before anything is sent.</p>
             ) : verdict ? (
-              <p className="muted">This payment passes. Your proof will show the rulebook allowed it without revealing the amount.</p>
+              <p className="muted">This payment passes.</p>
             ) : (
               <div className="note refuse">
                 The rulebook would refuse this payment.
@@ -189,9 +189,8 @@ export function Pay() {
                 </ul>
               </div>
             )}
-            <p className="small muted num">
-              Up to {money(pool.t1)} {symbol} moves freely. Above that the sender must be verified and attach a memo. Above {money(pool.t2)} the recipient must be verified too. The daily limit is {money(pool.dailyLimit)}.{' '}
-              <a href="#/rulebook">See every case</a>
+            <p className="small">
+              <a href="#/rulebook">See the rules</a>
             </p>
           </section>
           <section className="flat sheet-pad stack">
@@ -199,7 +198,6 @@ export function Pay() {
             <p>
               {shortAddress(view.address)} paid {toOk ? shortAddress(to.trim()) : 'the recipient'} <Money />
             </p>
-            <p className="small muted">Who paid whom is public. The amount is a sealed commitment, with a copy encrypted to the recipient and a copy encrypted to the auditor.</p>
           </section>
         </aside>
       </div>

@@ -173,7 +173,7 @@ export function PayRun() {
         </span>
         <h1>Sent</h1>
         <p className="lede">
-          You paid {people(sent.lines.length).replace('payment', 'account')} <Money value={sum} unit={symbol} /> in total, with one proof and one transaction. The chain shows who you paid. Every amount is covered.
+          You paid {people(sent.lines.length).replace('payment', 'account')} <Money value={sum} unit={symbol} /> with one proof.
         </p>
         <table className="ledger run-sent">
           <thead>
@@ -226,9 +226,7 @@ export function PayRun() {
         <h1>
           Pay <em className="serif">several people.</em>
         </h1>
-        <p className="lede">
-          Up to {RUN_SIZE} payments, one proof, one transaction. Each person sees only their own amount. The auditor can see them all. Nobody else sees any.
-        </p>
+        <p className="lede">Up to {RUN_SIZE} payments with one proof. Each person sees only their own amount.</p>
       </div>
       <div className="cols run-cols">
         <form
@@ -304,13 +302,13 @@ export function PayRun() {
             {pasteNote ? <p className="hint">{pasteNote}</p> : null}
             {waiting > 0 ? (
               <p className="note">
-                One run carries up to {RUN_SIZE} payments. The first {RUN_SIZE} go now. The other {waiting} stay on this page for the next run.
+                The first {RUN_SIZE} go now. The other {waiting} stay here for the next run.
               </p>
             ) : null}
             <div className="field">
-              <label htmlFor="run-memo">Memo for the auditor, attached to every payment</label>
+              <label htmlFor="run-memo">Memo for the auditor</label>
               <input id="run-memo" className="input" placeholder={needsMemo ? 'Required: an amount here is over ' + money(pool.t1) : 'Optional, for example: November pay'} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={64} />
-              <span className="hint">Encrypted. Only the auditor can read it. The people you pay cannot.</span>
+              <span className="hint">Attached to every payment. Only the auditor can read it.</span>
             </div>
             {blocker ? <p className="hint bad">{blocker}</p> : null}
             {stage ? (
@@ -331,12 +329,10 @@ export function PayRun() {
               {verdict === undefined ? null : <Stamp allow={verdict} />}
             </div>
             {verdict === undefined ? (
-              <p className="muted">Fill in the run and the rulebook's answer for each payment appears beside it, before anything is sent.</p>
+              <p className="muted">Fill in the run to see the answer for each payment.</p>
             ) : verdict ? (
               <p className="muted">
-                {lines.length === 1
-                  ? 'This payment passes. Your proof will show the rulebook allowed it, without revealing the amount.'
-                  : 'All ' + lines.length + ' payments pass. One proof will show the rulebook allowed each of them, without revealing any amount.'}
+                {lines.length === 1 ? 'This payment passes.' : 'All ' + lines.length + ' payments pass.'}
               </p>
             ) : (
               <div className="note refuse">
@@ -348,14 +344,14 @@ export function PayRun() {
                 </ul>
               </div>
             )}
-            <p className="small muted num">
-              Each payment is checked on its own, in order. Up to {money(pool.t1)} {symbol} moves freely. Above that you must be verified and attach a memo. Above {money(pool.t2)} the person paid must be verified too. Your total for the day cannot pass {money(pool.dailyLimit)}. <a href="#/rulebook">See every case</a>
+            <p className="small">
+              <a href="#/rulebook">See the rules</a>
             </p>
           </section>
           <section className="flat sheet-pad stack">
             <h3>What the chain will show</h3>
             {judged.length === 0 ? (
-              <p className="muted">Who you paid, and nothing about how much.</p>
+              <p className="muted">Who you paid, and not how much.</p>
             ) : (
               <ul className="run-public">
                 {lines
@@ -370,7 +366,6 @@ export function PayRun() {
                   ))}
               </ul>
             )}
-            <p className="small muted">Every cover is the same width, so the list does not hint at who was paid more.</p>
           </section>
         </aside>
       </div>

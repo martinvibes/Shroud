@@ -54,12 +54,9 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
   return (
     <>
       <div className="page-head">
-        <span className="kicker">In and out are public</span>
         <h1>{mode === 'deposit' ? 'Deposit' : 'Withdraw'}</h1>
         <p className="lede">
-          {mode === 'deposit'
-            ? 'Money entering Shroud is public: the chain shows how much you put in. What you do with it afterwards is covered.'
-            : 'Money leaving Shroud is public: the chain shows how much comes out and where it goes.'}
+          {mode === 'deposit' ? 'Deposits are public. What you do with the money afterwards is covered.' : 'Withdrawals are public: the amount, and where it goes.'}
         </p>
       </div>
       <form
