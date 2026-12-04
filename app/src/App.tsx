@@ -7,6 +7,7 @@ import { Home, OpenAccount, Unlock } from './pages/Home.tsx';
 import { Landing } from './pages/Landing.tsx';
 import { Move } from './pages/Move.tsx';
 import { Pay } from './pages/Pay.tsx';
+import { PayRun } from './pages/PayRun.tsx';
 import { Rulebook } from './pages/Rulebook.tsx';
 import { ConnectDialog, useRoute } from './ui.tsx';
 
@@ -44,13 +45,14 @@ export function App() {
   } else if (path === '/rulebook') page = <Rulebook />;
   else if (path === '/auditor') page = <Auditor onConnect={openConnect} />;
   else if (path === '/pay') page = account(<Pay />);
+  else if (path === '/pay/run') page = account(<PayRun />);
   else if (path === '/move') page = account(<Move start={route.includes('withdraw') ? 'withdraw' : 'deposit'} key={route} />);
   else page = account(<Home />);
 
   const nav = (extra = '') => (
     <nav className={'nav' + extra} aria-label="Sections">
       {LINKS.map((l) => (
-        <a key={l.href} href={l.href} aria-current={path === l.path ? 'page' : undefined}>
+        <a key={l.href} href={l.href} aria-current={path === l.path || path.startsWith(l.path + '/') ? 'page' : undefined}>
           {l.label}
         </a>
       ))}
@@ -61,7 +63,7 @@ export function App() {
     <div className="frame">
       <header className="top">
         <a className="wordmark" href="#/">
-          <img src="/mark.svg" alt="" />
+          <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
           Shroud
         </a>
         {nav()}

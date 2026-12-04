@@ -7,7 +7,7 @@ import { AUDITOR_MESSAGE, KEY_MESSAGE, publicKey, secretFromSignature } from '@s
 import { toHex32 } from '@sdk/field.ts';
 import type { CompiledCircuit } from '@sdk/prover.ts';
 import { K } from '@sdk/shroud.ts';
-import { loadWallet, prepareAction, readPool, type ActOptions, type PoolInfo, type WalletView } from '@sdk/wallet.ts';
+import { loadWallet, prepareAction, preparePayRun, readPool, type ActOptions, type PayRunLine, type PoolInfo, type WalletView } from '@sdk/wallet.ts';
 import { connectWallet, devWallet, publicClient, type Connected, type WalletOption } from './connect.ts';
 import { deployment } from './deployment.ts';
 
@@ -46,16 +46,27 @@ type Store = {
   deposit(amount: bigint, onStage: (s: Stage) => void): Promise<Receipt>;
   /** Collect, pay and withdraw all go through one account action. */
   act(opts: ActOptions, onStage: (s: Stage) => void): Promise<Receipt>;
+  /** Pay several accounts with one proof and one transaction. */
+  payRun(lines: PayRunLine[], onStage: (s: Stage) => void): Promise<Receipt>;
   /** The auditor key for the connected wallet, if it signs the auditor message. */
   auditorSecret(): Promise<bigint>;
 };
 
 const Ctx = createContext<Store | undefined>(undefined);
 
-let circuitPromise: Promise<CompiledCircuit> | undefined;
-function circuit(): Promise<CompiledCircuit> {
-  circuitPromise ??= fetch('/circuits/action.json').then((r) => r.json());
-  return circuitPromise;
+type CircuitName = 'action' | 'payroll';
+const circuits: Partial<Record<CircuitName, Promise<CompiledCircuit>>> = {};
+
+/** A compiled circuit, fetched once. `action` proves a single step, `payroll` a pay run. */
+function circuit(name: CircuitName = 'action'): Promise<CompiledCircuit> {
+  circuits[name] ??= fetch(import.meta.env.BASE_URL + 'circuits/' + name + '.json').then((r) => r.json());
+  return circuits[name];
+}
+
+/** How many waiting payments the next proof should collect: as many as allowed, stopping at one this key cannot read. */
+function collectable(view: WalletView): number {
+  const unreadable = view.pending.findIndex((e) => e.amount === undefined);
+  return Math.min(K, unreadable === -1 ? view.pending.length : unreadable);
 }
 
 /** Turn anything thrown into one sentence a person can act on. */
@@ -209,13 +220,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       onStage('reading');
       const p = (await loadPool())!;
       const fresh = await loadWallet(publicClient, p, wallet.address, secret.current);
-      // Collect as many waiting payments as one action allows, stopping at the first unreadable one.
-      const readable = fresh.pending.findIndex((e) => e.amount === undefined);
-      const collect = opts.collect ?? Math.min(K, readable === -1 ? fresh.pending.length : readable);
+      const collect = opts.collect ?? collectable(fresh);
       onStage('proving');
       const prepared = await prepareAction(publicClient, await circuit(), p, fresh, secret.current, { ...opts, collect });
       onStage('signing');
       const hash = await send({ address: p.address, abi: ShroudPoolAbi, functionName: 'act', args: [...prepared.args] });
+      onStage('confirming');
+      await settle(hash);
+      onStage('done');
+      await refresh();
+      return { hash, provingMs: prepared.provingMs };
+    },
+    [wallet, loadPool, send, settle, refresh],
+  );
+
+  const payRun = useCallback(
+    async (lines: PayRunLine[], onStage: (s: Stage) => void): Promise<Receipt> => {
+      if (!wallet || secret.current === undefined) throw new Error('Unlock your Shroud account first.');
+      onStage('reading');
+      const p = (await loadPool())!;
+      const fresh = await loadWallet(publicClient, p, wallet.address, secret.current);
+      onStage('proving');
+      const prepared = await preparePayRun(publicClient, await circuit('payroll'), p, fresh, secret.current, lines, { collect: collectable(fresh) });
+      onStage('signing');
+      const hash = await send({ address: p.address, abi: ShroudPoolAbi, functionName: 'payMany', args: [...prepared.args] });
       onStage('confirming');
       await settle(hash);
       onStage('done');
@@ -252,9 +280,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refresh,
       deposit,
       act,
+      payRun,
       auditorSecret,
     }),
-    [pool, entry, poolIndex, wallet, unlocked, view, walletBalance, busy, error, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, auditorSecret],
+    [pool, entry, poolIndex, wallet, unlocked, view, walletBalance, busy, error, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
   );
 
   // Warm the prover's circuit while the person reads the page.

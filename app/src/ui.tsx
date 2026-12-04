@@ -55,6 +55,20 @@ export function Envelope({ from, postmark, children }: { from: ReactNode; postma
   );
 }
 
+/** The switch at the top of the two pay screens. */
+export function PayModes({ current }: { current: 'one' | 'run' }) {
+  return (
+    <nav className="seg" aria-label="How many people to pay">
+      <a href="#/pay" aria-current={current === 'one' ? 'page' : undefined}>
+        One person
+      </a>
+      <a href="#/pay/run" aria-current={current === 'run' ? 'page' : undefined}>
+        Several people
+      </a>
+    </nav>
+  );
+}
+
 export function Stamp({ allow }: { allow: boolean }) {
   return <span className={'stamp ' + (allow ? 'allow' : 'refuse')}>{allow ? 'ALLOW' : 'REFUSE'}</span>;
 }

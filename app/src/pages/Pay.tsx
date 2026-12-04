@@ -8,7 +8,7 @@ import { publicClient } from '../lib/connect.ts';
 import { EXPLORER } from '../lib/deployment.ts';
 import { MEMO_BYTES, isAddress, memoLength, memoToField, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Receipt, type Stage } from '../lib/store.tsx';
-import { Money, Stamp, Steps } from '../ui.tsx';
+import { Money, PayModes, Stamp, Steps } from '../ui.tsx';
 
 export function Pay() {
   const { view, pool, symbol, act } = useStore();
@@ -120,6 +120,7 @@ export function Pay() {
   return (
     <>
       <div className="page-head">
+        <PayModes current="one" />
         <h1 style={{ fontSize: 'var(--step-4)' }}>Pay someone</h1>
         <p className="lede">They will see the amount. The auditor can see it. Nobody else can.</p>
       </div>

@@ -4,8 +4,8 @@
 //   pnpm --filter @shroud/app dev                                            (terminal 2)
 //   node e2e/run.ts                                                          (terminal 3)
 //
-// It sets up a fresh pool, then walks two people through opening accounts, a deposit, a hidden
-// payment and collecting it, checks the auditor view, and photographs each screen.
+// It sets up a fresh pool, then walks three people through opening accounts, a deposit, a hidden
+// payment, a pay run and collecting, checks the auditor view, and photographs each screen.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,14 +18,18 @@ const root = path.resolve(here, '../..');
 const APP = process.env.APP_URL ?? 'http://localhost:5199';
 const shots = path.join(here, 'shots');
 fs.mkdirSync(shots, { recursive: true });
+// Start from an empty folder, so every screenshot in it is from this run.
+for (const f of fs.readdirSync(shots)) if (f.endsWith('.png')) fs.rmSync(path.join(shots, f));
 
 const aliceKey = generatePrivateKey();
 const bobKey = generatePrivateKey();
+const carolKey = generatePrivateKey();
 const alice = privateKeyToAccount(aliceKey).address;
 const bob = privateKeyToAccount(bobKey).address;
+const carol = privateKeyToAccount(carolKey).address;
 
 console.log('setting up a pool on the fork');
-execFileSync('node', ['scripts/dev-fork.ts', alice, bob], { cwd: path.join(root, 'sdk'), stdio: 'ignore' });
+execFileSync('node', ['scripts/dev-fork.ts', alice, bob, carol], { cwd: path.join(root, 'sdk'), stdio: 'ignore' });
 const operatorKey = fs.readFileSync(path.join(root, 'deployments/local-operator.key'), 'utf8').trim();
 
 const browser = await chromium.launch();
@@ -59,9 +63,11 @@ await shot(visitor, '01-landing');
 await visitor.getByRole('button', { name: 'The auditor' }).click();
 await shot(visitor, '02-landing-auditor');
 
-step('Bob opens an account');
+step('Bob and Carol open accounts');
 const b = await open(bobKey);
 await openAccount(b);
+const c = await open(carolKey);
+await openAccount(c);
 
 step('Alice unlocks and opens an account');
 const a = await open(aliceKey);
@@ -108,6 +114,32 @@ await b.getByText('Waiting for you').waitFor({ state: 'detached', timeout: 90_00
 await b.getByTestId('balance').getByRole('button').click();
 await b.getByTestId('balance').getByText('3.00').waitFor();
 
+step('A pay run warns about the one line the rulebook would refuse');
+await a.goto(APP + '/?dev=' + aliceKey + '#/pay/run');
+await a.getByRole('button', { name: 'Paste a list' }).click();
+await a.getByLabel('One payment per line').fill(bob + ', 4\n' + carol + ', 12');
+await a.getByRole('button', { name: 'Add these to the run' }).click();
+await a.getByText('The rulebook would refuse payment 2').waitFor({ timeout: 30_000 });
+await shot(a, '10-run-refused');
+
+step('Alice pays Bob 4 and Carol 5 with one proof and one transaction');
+await a.getByLabel(/Payment 2, amount/).fill('5');
+await a.getByText('All 2 payments pass.').waitFor();
+await a.getByLabel('Memo for the auditor').fill('Week 49 pay');
+await shot(a, '11-run-allowed');
+await a.getByTestId('send-run').click();
+await a.getByRole('heading', { name: 'Sent' }).waitFor({ timeout: 90_000 });
+await shot(a, '12-run-sent');
+
+step('Carol sees her pay waiting, collects it and reads the amount');
+await c.reload();
+await c.getByRole('button', { name: 'Sign to unlock' }).click();
+await c.getByText('Waiting for you').waitFor({ timeout: 60_000 });
+await c.getByTestId('collect').click();
+await c.getByText('Waiting for you').waitFor({ state: 'detached', timeout: 90_000 });
+await c.getByTestId('balance').getByRole('button').click();
+await c.getByTestId('balance').getByText('5.00').waitFor();
+
 step('the rulebook page');
 await visitor.goto(APP + '/#/rulebook');
 await visitor.getByText('All 256 cases').waitFor({ timeout: 60_000 });
@@ -116,26 +148,35 @@ await visitor.getByRole('switch').nth(2).click();
 await visitor.getByRole('switch').nth(4).click();
 await visitor.getByRole('button', { name: 'Check this case on X Layer' }).click();
 await visitor.getByText('gives the same answer').waitFor({ timeout: 60_000 });
-await shot(visitor, '10-rulebook');
+await shot(visitor, '13-rulebook');
 
 step('the auditor view, covered and then unlocked');
 const auditor = await open(operatorKey);
 await auditor.goto(APP + '/?dev=' + operatorKey + '#/auditor');
-await auditor.getByText('1 payment').waitFor({ timeout: 60_000 });
-await shot(auditor, '11-auditor-covered');
+await auditor.getByText('3 payments').waitFor({ timeout: 60_000 });
+await shot(auditor, '14-auditor-covered');
 await auditor.getByTestId('audit-unlock').click();
 await auditor.getByText('Auditor key unlocked').waitFor({ timeout: 60_000 });
 await auditor.getByRole('table').getByText('3.00').waitFor();
-await shot(auditor, '12-auditor-unlocked');
+await auditor.getByRole('table').getByText('5.00').waitFor();
+await auditor.getByRole('table').getByText('Week 49 pay').first().waitFor();
+await shot(auditor, '15-auditor-unlocked');
 
 step('phone width');
 const phone = await open(aliceKey, { width: 390, height: 844 });
 await phone.getByRole('button', { name: 'Sign to unlock' }).click();
 await phone.getByText('Hidden balance').waitFor({ timeout: 60_000 });
-await shot(phone, '13-phone-account');
+await shot(phone, '16-phone-account');
 await phone.goto(APP + '/#/rulebook');
 await phone.getByText('All 256 cases').waitFor({ timeout: 60_000 });
-await shot(phone, '14-phone-rulebook');
+await shot(phone, '17-phone-rulebook');
+await phone.goto(APP + '/?dev=' + aliceKey + '#/pay/run');
+await phone.getByRole('button', { name: 'Sign to unlock' }).click();
+await phone.getByRole('heading', { name: 'Pay several people' }).waitFor({ timeout: 60_000 });
+await phone.getByLabel(/Payment 1, pay to|New payment, pay to/).first().fill(bob);
+await phone.getByLabel(/Payment 1, amount/).fill('2.5');
+await phone.getByText('This payment passes.').waitFor({ timeout: 30_000 });
+await shot(phone, '18-phone-run');
 
 await browser.close();
 if (errors.length) {

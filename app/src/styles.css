@@ -939,3 +939,157 @@ button.cover:hover {
     transition-duration: 1ms !important;
   }
 }
+
+/* ---------------------------------------------------------------- pay run */
+
+.seg a {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-weight: 560;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.seg a[aria-current='page'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(20, 28, 54, 0.14);
+}
+.page-head > .seg {
+  justify-self: start;
+  margin-bottom: 6px;
+}
+
+.cols.run-cols {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+}
+.run {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* One payment: its place in the run, who, how much, the rulebook's answer. */
+.run-line {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr) 8.5em 4.6em 32px;
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.run-line .n {
+  color: var(--ink-3);
+  font-weight: 560;
+}
+.run-line .input {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.run-line .amt {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.run-line .why {
+  grid-column: 2 / -1;
+}
+.run-line.later .input {
+  background: var(--desk);
+  color: var(--ink-2);
+}
+.mark {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.mark.allow {
+  color: var(--allow);
+}
+.mark.refuse {
+  color: var(--refuse);
+}
+.drop {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.drop:hover {
+  background: var(--desk-deep);
+  color: var(--ink);
+}
+.run-total {
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+  gap: 2px;
+  font-size: var(--step-2);
+  font-stretch: var(--wide);
+}
+.run-total .hint {
+  font-size: var(--step--1);
+  font-stretch: 100%;
+}
+.input.paste {
+  min-height: 120px;
+  font-size: var(--step--1);
+  line-height: 1.6;
+  resize: vertical;
+}
+.run-public {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.run-public li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--step--1);
+}
+.run-public .cover {
+  flex: none;
+  width: 5.4em;
+}
+.ledger.run-sent th,
+.ledger.run-sent td {
+  padding-left: 0;
+  padding-right: 0;
+}
+.ledger.run-sent th + th,
+.ledger.run-sent td + td {
+  padding-left: 16px;
+}
+
+@media (max-width: 880px) {
+  .cols.run-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .run-line {
+    grid-template-columns: 1.4em minmax(0, 1fr) auto 32px;
+  }
+  .run-line .who {
+    grid-column: 2 / -1;
+  }
+  .run-line .amt {
+    grid-column: 2;
+  }
+  .run-line .mark-cell {
+    grid-column: 3;
+  }
+  .run-line .drop {
+    grid-column: 4;
+  }
+}
