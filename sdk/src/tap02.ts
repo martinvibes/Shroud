@@ -135,11 +135,16 @@ export class Builder {
 
   /**
    * Finish the circuit so that `outs` are its outputs, in order.
-   * TAP-02 outputs are the last signals, so each output is copied through two NOT gates.
+   * TAP-02 outputs are the last signals. If `outs` are not already the last signals, each one
+   * is copied to the end through two NOT gates.
    */
   finish(outs: number[]): { gates: Gate[]; nIn: number; nOut: number; netlist: Uint8Array } {
-    const inverted = outs.map((o) => this.not(o));
-    inverted.forEach((o) => this.not(o));
+    const last = 2 + this.nIn + this.gates.length - 1;
+    const alreadyLast = outs.every((o, i) => o === last - (outs.length - 1) + i);
+    if (!alreadyLast) {
+      const inverted = outs.map((o) => this.not(o));
+      inverted.forEach((o) => this.not(o));
+    }
     const gates = [...this.gates];
     checkWellFormed(gates, this.nIn, outs.length);
     return { gates, nIn: this.nIn, nOut: outs.length, netlist: encodeNetlist(gates) };
