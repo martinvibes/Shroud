@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node ../sdk/scripts/fetch-crs.ts && vite",
+    "build": "node ../sdk/scripts/fetch-crs.ts && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:e2e": "node e2e/run.ts"
   },

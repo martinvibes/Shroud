@@ -26,3 +26,6 @@ deployments/local.json
 
 # screenshots from the browser test
 app/e2e/shots/
+
+# proving parameters, fetched and checked by sdk/scripts/fetch-crs.ts
+app/public/crs/

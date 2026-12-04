@@ -46,11 +46,13 @@ for (const name of names) {
   const compiled = await compile(fm, path.join(circuitsDir, name), () => {}, () => {});
   const program = compiled.program as unknown as CompiledCircuit;
   fs.writeFileSync(path.join(targetDir, `${name}.json`), JSON.stringify(program));
-  // The app proves payments in the browser, so it ships those two compiled circuits too.
+  // The app proves payments in the browser, so it ships those two compiled circuits too: only
+  // the parts proving needs, without the debug symbols and the copy of the source files.
   if (APP_CIRCUITS.includes(name)) {
     const appCircuits = path.join(root, 'app/public/circuits');
     fs.mkdirSync(appCircuits, { recursive: true });
-    fs.writeFileSync(path.join(appCircuits, `${name}.json`), JSON.stringify(program));
+    const { noir_version, abi, bytecode } = program as CompiledCircuit & { abi: unknown };
+    fs.writeFileSync(path.join(appCircuits, `${name}.json`), JSON.stringify({ noir_version, abi, bytecode }));
   }
   const { base, specific } = splitVerifier(await solidityVerifier(program), CIRCUITS[name]);
   fs.writeFileSync(path.join(verifierDir, 'HonkBase.sol'), base);

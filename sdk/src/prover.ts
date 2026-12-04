@@ -8,11 +8,34 @@ export type CompiledCircuit = { bytecode: string; abi: unknown; noir_version?: s
 
 const EVM = { verifierTarget: 'evm' } as const;
 
+/** The proving reference string: compressed G1 points (32 bytes each) and the G2 point. */
+export type ReferenceString = { g1: Uint8Array; g2: Uint8Array };
+
 let apiPromise: Promise<Barretenberg> | undefined;
+let referenceString: (() => Promise<ReferenceString>) | undefined;
+
+/**
+ * Supply the proving reference string yourself. Without this, Barretenberg downloads a much
+ * larger one from Aztec's servers the first time it starts in a browser. Call it before the
+ * first proof. `scripts/fetch-crs.ts` fetches the points Shroud's circuits need.
+ */
+export function useReferenceString(load: () => Promise<ReferenceString>): void {
+  referenceString = load;
+}
+
+async function start(threads?: number): Promise<Barretenberg> {
+  const options = threads ? { threads } : {};
+  const load = referenceString;
+  if (!load) return Barretenberg.new(options);
+  // Start the prover and fetch the points side by side.
+  const [api, crs] = await Promise.all([Barretenberg.new({ ...options, skipSrsInit: true }), load()]);
+  await api.srsInitSrs({ pointsBuf: crs.g1, numPoints: crs.g1.length / 64, g2Point: crs.g2 });
+  return api;
+}
 
 /** One shared Barretenberg instance (it owns a pool of WASM threads). */
 export function barretenberg(threads?: number): Promise<Barretenberg> {
-  apiPromise ??= Barretenberg.new(threads ? { threads } : {});
+  apiPromise ??= start(threads);
   return apiPromise;
 }
 

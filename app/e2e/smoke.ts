@@ -2,7 +2,8 @@
 //   (start the dev server first)   node e2e/smoke.ts
 import { chromium } from 'playwright';
 
-const url = (process.env.APP_URL ?? 'http://localhost:5199') + '/smoke.html';
+// Pass a query string to try other settings, for example: node e2e/smoke.ts '?threads=1'
+const url = (process.env.APP_URL ?? 'http://localhost:5199') + '/smoke.html' + (process.argv[2] ?? '');
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const errors: string[] = [];
