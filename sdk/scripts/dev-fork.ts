@@ -3,7 +3,7 @@
 //   anvil --fork-url https://rpc.xlayer.tech --port 8546 --chain-id 196
 //   node scripts/dev-fork.ts 0xYourWalletAddress [0xAnotherAddress ...]
 //
-// Tapes out the rulebook on a real TapeOut processor, deploys a test stablecoin, the verifier and
+// Tapes out the rulebook on a real TapeOut processor, deploys a test stablecoin, the verifiers and
 // a pool, and gives each listed address OKB for gas and 1,000 test dollars. Writes
 // deployments/local.json, which the app reads when it is pointed at the fork.
 import fs from 'node:fs';

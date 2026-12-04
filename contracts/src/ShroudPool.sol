@@ -16,8 +16,9 @@ interface IERC20 {
 /// @notice Confidential payments in one ERC-20 token. Who pays whom is public. Amounts and
 ///         balances are hidden. A named auditor key can decrypt every amount.
 /// @dev Each account holds a commitment to its hidden state. An account moves to its next state
-///      with one zero-knowledge proof (`circuits/action`), which may collect incoming payments,
-///      send one hidden payment and withdraw a public amount.
+///      with one zero-knowledge proof. `act` (`circuits/action`) may collect incoming payments,
+///      send one hidden payment and withdraw a public amount. `payMany` (`circuits/payroll`)
+///      sends up to `RUN_SIZE` hidden payments with a single proof.
 ///
 ///      A hidden payment is only provable if the pool's rulebook says ALLOW. The rulebook is a
 ///      TapeOut circuit. Its netlist is read from the TapeOut processor on every action and passed
@@ -82,11 +83,22 @@ contract ShroudPool {
     uint256 internal constant RULE_INPUTS = 8;
     /// @dev Public inputs of the action circuit: 39 fixed fields, then the rulebook's gate words.
     uint256 internal constant N_PUBLIC = 39 + MAX_GATES;
+    /// @notice Hidden payments one pay run can carry.
+    uint256 public constant RUN_SIZE = 12;
+    /// @dev Public inputs of the pay-run circuit: the same 17 opening fields as an action, then
+    ///      12 fields for each line, 9 fixed fields, and the rulebook's gate words.
+    uint256 internal constant OPENING_FIELDS = 5 + 3 * K;
+    uint256 internal constant LINE_FIELDS = 12;
+    uint256 internal constant RUN_TAIL = OPENING_FIELDS + RUN_SIZE * LINE_FIELDS;
+    uint256 internal constant N_PUBLIC_RUN = RUN_TAIL + 9 + MAX_GATES;
 
     // ------------------------------------------------------------- immutables
 
     address public immutable token;
+    /// @notice Verifies `act` proofs.
     IHonkVerifier public immutable verifier;
+    /// @notice Verifies `payMany` proofs.
+    IHonkVerifier public immutable payrollVerifier;
     ITapeOutFactory public immutable factory;
     /// @notice The auditor's encryption public key. Fixed for the life of the pool so that every
     ///         payment ever made stays readable by the auditor.
@@ -136,6 +148,8 @@ contract ShroudPool {
     event Registered(address indexed account, bytes32 pkX, bytes32 pkY);
     event Deposited(address indexed from, address indexed to, uint256 amount, uint256 index);
     event Acted(address indexed account, bytes32 commit, uint256 collected, address indexed paidTo, uint256 noteIndex, uint256 withdrawn);
+    /// @dev The payments of a run are `sent(account, firstSent, payments)`.
+    event PaidMany(address indexed account, bytes32 commit, uint256 collected, uint256 firstSent, uint256 payments);
     event RuleProposed(address processor, uint256 id, uint256 applicableAt);
     event RuleApplied(address processor, uint256 id, bytes32 netlistHash);
     event VerifiedSet(address indexed account, bool verified);
@@ -159,6 +173,7 @@ contract ShroudPool {
     error AccountFrozen();
     error NothingToCollect();
     error TooManyToCollect();
+    error BadRunSize();
     error BadProof();
     error NotAProcessor(address processor);
     error BadRulebook();
@@ -187,6 +202,7 @@ contract ShroudPool {
     struct Config {
         address token;
         IHonkVerifier verifier;
+        IHonkVerifier payrollVerifier;
         ITapeOutFactory factory;
         address ruleProcessor;
         uint256 ruleId;
@@ -205,6 +221,7 @@ contract ShroudPool {
         if (!_onCurve(c.auditorPkX, c.auditorPkY)) revert BadKey();
         token = c.token;
         verifier = c.verifier;
+        payrollVerifier = c.payrollVerifier;
         factory = c.factory;
         auditorPkX = c.auditorPkX;
         auditorPkY = c.auditorPkY;
@@ -266,27 +283,12 @@ contract ShroudPool {
         address withdrawTo
     ) external nonReentrant {
         Account storage a = accounts[msg.sender];
-        if (!a.registered) revert NotRegistered(msg.sender);
-        if (commitNew == 0 || uint256(commitNew) >= FR) revert BadField();
-        if (collect > K) revert TooManyToCollect();
-        Note[] storage box = _inbox[msg.sender];
-        if (uint256(a.collected) + collect > box.length) revert NothingToCollect();
         if (withdrawAmount != 0 && a.frozen) revert AccountFrozen();
         bool hasPay = pay.to != address(0);
 
         // Public inputs, in the order the circuit declares them.
         bytes32[] memory pis = new bytes32[](N_PUBLIC);
-        pis[0] = poolId;
-        pis[1] = bytes32(uint256(uint160(msg.sender)));
-        pis[2] = a.commit;
-        pis[3] = commitNew;
-        pis[4] = bytes32(block.timestamp / 1 days);
-        for (uint256 i = 0; i < collect; ++i) {
-            Note storage n = box[a.collected + i];
-            pis[5 + i] = bytes32(uint256(1)); // in_used
-            pis[9 + i] = bytes32(uint256(n.isPublic ? 1 : 0)); // in_public
-            pis[13 + i] = n.value; // in_value
-        }
+        _openingInputs(a, pis, commitNew, collect);
         if (hasPay) {
             Account storage r = accounts[pay.to];
             if (!r.registered) revert NotRegistered(pay.to);
@@ -313,11 +315,7 @@ contract ShroudPool {
         pis[34] = bytes32(uint256(a.verified ? 1 : 0));
         pis[36] = bytes32(uint256(a.frozen ? 1 : 0));
         pis[37] = bytes32(uint256(paused ? 1 : 0));
-
-        // The rulebook, read from the TapeOut processor. Fail closed if it is not the pinned one.
-        bytes memory netlist = ITapeOutProcessor(ruleProcessor).netlist(ruleId);
-        if (keccak256(netlist) != ruleHash) revert RulebookChanged();
-        pis[38] = bytes32(NetlistLib.writeGateWords(netlist, pis, 39, MAX_GATES));
+        _ruleInputs(pis, 38);
 
         if (!verifier.verify(proof, pis)) revert BadProof();
 
@@ -327,27 +325,7 @@ contract ShroudPool {
         a.actions += 1;
 
         uint256 noteIndex;
-        if (hasPay) {
-            Note[] storage rbox = _inbox[pay.to];
-            noteIndex = rbox.length;
-            rbox.push(
-                Note({
-                    value: pay.commitment,
-                    ephX: pay.ephX,
-                    ephY: pay.ephY,
-                    ctR0: pay.ctR0,
-                    ctR1: pay.ctR1,
-                    ctA0: pay.ctA0,
-                    ctA1: pay.ctA1,
-                    ctA2: pay.ctA2,
-                    from: msg.sender,
-                    time: uint40(block.timestamp),
-                    isPublic: false
-                })
-            );
-            _sent[msg.sender].push(SentRef({to: pay.to, index: uint32(noteIndex)}));
-            _hidden.push(SentRef({to: pay.to, index: uint32(noteIndex)}));
-        }
+        if (hasPay) noteIndex = _deliver(pay);
         emit Acted(msg.sender, commitNew, collect, pay.to, noteIndex, withdrawAmount);
 
         // Interaction last.
@@ -355,6 +333,66 @@ contract ShroudPool {
             withdrawn[msg.sender] += withdrawAmount;
             _push(withdrawTo, withdrawAmount);
         }
+    }
+
+    /// @notice Pay several accounts with one proof: a pay run. Each payment is hidden, and each
+    ///         one must pass the rulebook on its own. If any is refused, no proof exists.
+    /// @param proof The zero-knowledge proof for this transition (`circuits/payroll`).
+    /// @param commitNew Commitment to the next state.
+    /// @param collect How many of your next inbox entries to fold into your balance (0 to K).
+    /// @param pays The hidden payments, 1 to `RUN_SIZE` of them, in the order they were proved.
+    function payMany(bytes calldata proof, bytes32 commitNew, uint256 collect, Payment[] calldata pays)
+        external
+        nonReentrant
+    {
+        uint256 count = pays.length;
+        if (count == 0 || count > RUN_SIZE) revert BadRunSize();
+        Account storage a = accounts[msg.sender];
+
+        // Public inputs, in the order the circuit declares them. Unused lines stay zero.
+        bytes32[] memory pis = new bytes32[](N_PUBLIC_RUN);
+        _openingInputs(a, pis, commitNew, collect);
+        for (uint256 i = 0; i < count; ++i) {
+            Payment calldata pay = pays[i];
+            Account storage r = accounts[pay.to];
+            if (!r.registered) revert NotRegistered(pay.to);
+            _checkFields(pay);
+            uint256 at = OPENING_FIELDS + i * LINE_FIELDS;
+            pis[at] = bytes32(uint256(1)); // used
+            pis[at + 1] = pay.commitment;
+            pis[at + 2] = pay.ephX;
+            pis[at + 3] = pay.ephY;
+            pis[at + 4] = r.pkX;
+            pis[at + 5] = r.pkY;
+            pis[at + 6] = pay.ctR0;
+            pis[at + 7] = pay.ctR1;
+            pis[at + 8] = pay.ctA0;
+            pis[at + 9] = pay.ctA1;
+            pis[at + 10] = pay.ctA2;
+            pis[at + 11] = bytes32(uint256(r.verified ? 1 : 0));
+        }
+        pis[RUN_TAIL] = auditorPkX;
+        pis[RUN_TAIL + 1] = auditorPkY;
+        pis[RUN_TAIL + 2] = bytes32(uint256(t1));
+        pis[RUN_TAIL + 3] = bytes32(uint256(t2));
+        pis[RUN_TAIL + 4] = bytes32(uint256(dailyLimit));
+        pis[RUN_TAIL + 5] = bytes32(uint256(a.verified ? 1 : 0));
+        pis[RUN_TAIL + 6] = bytes32(uint256(a.frozen ? 1 : 0));
+        pis[RUN_TAIL + 7] = bytes32(uint256(paused ? 1 : 0));
+        _ruleInputs(pis, RUN_TAIL + 8);
+
+        if (!payrollVerifier.verify(proof, pis)) revert BadProof();
+
+        // Effects.
+        a.commit = commitNew;
+        a.collected += uint32(collect);
+        a.actions += 1;
+
+        uint256 firstSent = _sent[msg.sender].length;
+        for (uint256 i = 0; i < count; ++i) {
+            _deliver(pays[i]);
+        }
+        emit PaidMany(msg.sender, commitNew, collect, firstSent, count);
     }
 
     // --------------------------------------------------------------- operator
@@ -464,6 +502,59 @@ contract ShroudPool {
     }
 
     // --------------------------------------------------------------- internal
+
+    /// @dev The public inputs every transition starts with: the pool, the account, its current and
+    ///      next state, the day, and the inbox entries being collected. Checks the caller too.
+    function _openingInputs(Account storage a, bytes32[] memory pis, bytes32 commitNew, uint256 collect) internal view {
+        if (!a.registered) revert NotRegistered(msg.sender);
+        if (commitNew == 0 || uint256(commitNew) >= FR) revert BadField();
+        if (collect > K) revert TooManyToCollect();
+        Note[] storage box = _inbox[msg.sender];
+        if (uint256(a.collected) + collect > box.length) revert NothingToCollect();
+
+        pis[0] = poolId;
+        pis[1] = bytes32(uint256(uint160(msg.sender)));
+        pis[2] = a.commit;
+        pis[3] = commitNew;
+        pis[4] = bytes32(block.timestamp / 1 days);
+        for (uint256 i = 0; i < collect; ++i) {
+            Note storage n = box[a.collected + i];
+            pis[5 + i] = bytes32(uint256(1)); // in_used
+            pis[5 + K + i] = bytes32(uint256(n.isPublic ? 1 : 0)); // in_public
+            pis[5 + 2 * K + i] = n.value; // in_value
+        }
+    }
+
+    /// @dev The rulebook, read from the TapeOut processor: the gate count at `at`, then the gate
+    ///      words. Fails closed if the netlist is not the pinned one.
+    function _ruleInputs(bytes32[] memory pis, uint256 at) internal view {
+        bytes memory netlist = ITapeOutProcessor(ruleProcessor).netlist(ruleId);
+        if (keccak256(netlist) != ruleHash) revert RulebookChanged();
+        pis[at] = bytes32(NetlistLib.writeGateWords(netlist, pis, at + 1, MAX_GATES));
+    }
+
+    /// @dev Put a hidden payment in the recipient's inbox and index it for the sender and the auditor.
+    function _deliver(Payment calldata pay) internal returns (uint256 noteIndex) {
+        Note[] storage box = _inbox[pay.to];
+        noteIndex = box.length;
+        box.push(
+            Note({
+                value: pay.commitment,
+                ephX: pay.ephX,
+                ephY: pay.ephY,
+                ctR0: pay.ctR0,
+                ctR1: pay.ctR1,
+                ctA0: pay.ctA0,
+                ctA1: pay.ctA1,
+                ctA2: pay.ctA2,
+                from: msg.sender,
+                time: uint40(block.timestamp),
+                isPublic: false
+            })
+        );
+        _sent[msg.sender].push(SentRef({to: pay.to, index: uint32(noteIndex)}));
+        _hidden.push(SentRef({to: pay.to, index: uint32(noteIndex)}));
+    }
 
     function _setLimits(uint64 t1_, uint64 t2_, uint64 dailyLimit_) internal {
         // The rulebook assumes a payment over the second threshold is also over the first.

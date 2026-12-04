@@ -67,7 +67,7 @@ if (ruleId === undefined) {
   console.log('rulebook:  existing circuit ' + ruleId);
 }
 console.log('limits:    demo limits (thresholds 5 and 20, 50 a day, 100 per account, 5,000 per pool)');
-console.log('contracts: 2 verifier libraries, 1 verifier, ' + tokens.length + ' pool(s). Gas is roughly 15M in total, well under 0.001 OKB.');
+console.log('contracts: 2 verifier libraries, 2 verifiers (single payment and pay run), ' + tokens.length + ' pool(s). Gas is roughly 25M in total.');
 
 if (!broadcast) {
   console.log('\nNothing was sent. Run again with --broadcast to deploy.');

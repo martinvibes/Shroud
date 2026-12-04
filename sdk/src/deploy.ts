@@ -1,6 +1,7 @@
 // Deploying Shroud's contracts with viem. Used by the end-to-end test and the deploy script.
 import { keccak256, toHex, type Address, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { ActionVerifierAbi, ActionVerifierBytecode } from './abi/ActionVerifier.ts';
+import { PayrollVerifierAbi, PayrollVerifierBytecode } from './abi/PayrollVerifier.ts';
 import { RelationsLibAbi, RelationsLibBytecode } from './abi/RelationsLib.ts';
 import { ZKTranscriptLibAbi, ZKTranscriptLibBytecode } from './abi/ZKTranscriptLib.ts';
 import { ShroudPoolAbi, ShroudPoolBytecode } from './abi/ShroudPool.ts';
@@ -32,19 +33,29 @@ function link(bytecode: string, qualifiedName: string, address: Address): string
   return bytecode.split(placeholder).join(address.slice(2).toLowerCase());
 }
 
-/** Deploy the two verifier libraries, then the action verifier linked against them. */
-export async function deployActionVerifier(c: Clients): Promise<Address> {
+export type Verifiers = { action: Address; payroll: Address };
+
+/**
+ * Deploy the two verifier libraries once, then the verifiers for a single action and for a pay
+ * run, both linked against them.
+ */
+export async function deployVerifiers(c: Clients): Promise<Verifiers> {
   const relations = await deploy(c, RelationsLibAbi, RelationsLibBytecode);
   const transcript = await deploy(c, ZKTranscriptLibAbi, ZKTranscriptLibBytecode);
-  let code: string = ActionVerifierBytecode;
-  code = link(code, 'src/verifiers/HonkBase.sol:RelationsLib', relations);
-  code = link(code, 'src/verifiers/HonkBase.sol:ZKTranscriptLib', transcript);
-  return deploy(c, ActionVerifierAbi, code as Hex);
+  const linked = (bytecode: string) => {
+    let code = link(bytecode, 'src/verifiers/HonkBase.sol:RelationsLib', relations);
+    code = link(code, 'src/verifiers/HonkBase.sol:ZKTranscriptLib', transcript);
+    return code as Hex;
+  };
+  const action = await deploy(c, ActionVerifierAbi, linked(ActionVerifierBytecode));
+  const payroll = await deploy(c, PayrollVerifierAbi, linked(PayrollVerifierBytecode));
+  return { action, payroll };
 }
 
 export type PoolConfig = {
   token: Address;
   verifier: Address;
+  payrollVerifier: Address;
   ruleProcessor: Address;
   ruleId: bigint;
   auditorPk: Point;
@@ -63,6 +74,7 @@ export async function deployPool(c: Clients, cfg: PoolConfig): Promise<Address> 
     {
       token: cfg.token,
       verifier: cfg.verifier,
+      payrollVerifier: cfg.payrollVerifier,
       factory: cfg.factory ?? TAPEOUT_FACTORY,
       ruleProcessor: cfg.ruleProcessor,
       ruleId: cfg.ruleId,

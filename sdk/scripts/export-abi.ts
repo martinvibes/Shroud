@@ -14,6 +14,7 @@ const CONTRACTS: Record<string, string> = {
   ShroudPool: 'ShroudPool.sol',
   ZkEval: 'ZkEval.sol',
   ActionVerifier: 'ActionVerifier.sol',
+  PayrollVerifier: 'PayrollVerifier.sol',
   ZkEvalVerifier: 'ZkEvalVerifier.sol',
   TestUSD: 'TestUSD.sol',
   // The verifiers call these two libraries, so they are deployed first and linked in.

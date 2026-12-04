@@ -1,8 +1,8 @@
-// Setting up Shroud on a chain: tape out the rulebook, deploy the verifier and the pools.
+// Setting up Shroud on a chain: tape out the rulebook, deploy the verifiers and the pools.
 // Shared by the mainnet deploy script, the local dev script and the end-to-end test.
 import type { Address } from 'viem';
 import { AUDITOR_MESSAGE, publicKey, secretFromSignature } from './crypto.ts';
-import { deployActionVerifier, deployPool, type Clients } from './deploy.ts';
+import { deployPool, deployVerifiers, type Clients } from './deploy.ts';
 import { buildRulebook } from './rulebook.ts';
 import { tapeout } from './tapeout-write.ts';
 
@@ -35,6 +35,7 @@ export type Deployment = {
   block: number;
   operator: Address;
   verifier: Address;
+  payrollVerifier: Address;
   rule: { processor: Address; id: number; gates: number };
   pools: { symbol: string; token: Address; address: Address }[];
 };
@@ -54,16 +55,16 @@ export async function setup(c: Clients, o: SetupOptions, log: (s: string) => voi
     ruleId = await tapeout(c, processor, rulebook.netlist, rulebook.nIn, rulebook.nOut);
     log('rulebook taped out: circuit ' + ruleId + ' on ' + processor);
   }
-  const verifier = await deployActionVerifier(c);
-  log('verifier deployed: ' + verifier);
+  const verifiers = await deployVerifiers(c);
+  log('verifiers deployed: ' + verifiers.action + ' (single payment), ' + verifiers.payroll + ' (pay run)');
   const auditorPk = await publicKey(await auditorSecret(c));
   const limits = o.limits ?? DEMO_LIMITS;
   const pools = [];
   for (const t of o.tokens) {
-    const address = await deployPool(c, { token: t.address, verifier, ruleProcessor: processor, ruleId, auditorPk, ...limits, ruleDelay: o.ruleDelay ?? 3600n, operator });
+    const address = await deployPool(c, { token: t.address, verifier: verifiers.action, payrollVerifier: verifiers.payroll, ruleProcessor: processor, ruleId, auditorPk, ...limits, ruleDelay: o.ruleDelay ?? 3600n, operator });
     log(t.symbol + ' pool deployed: ' + address);
     pools.push({ symbol: t.symbol, token: t.address, address });
   }
   const block = await c.publicClient.getBlockNumber();
-  return { chainId: c.publicClient.chain!.id, block: Number(block), operator, verifier, rule: { processor, id: Number(ruleId), gates: rulebook.gates.length }, pools };
+  return { chainId: c.publicClient.chain!.id, block: Number(block), operator, verifier: verifiers.action, payrollVerifier: verifiers.payroll, rule: { processor, id: Number(ruleId), gates: rulebook.gates.length }, pools };
 }

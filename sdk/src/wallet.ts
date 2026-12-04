@@ -9,7 +9,7 @@ import { derive, sharedKey, unmask, type Point } from './crypto.ts';
 import { fromBytes, toHex32 } from './field.ts';
 import type { CompiledCircuit } from './prover.ts';
 import { decodeNetlist, type Gate } from './tap02.ts';
-import { EMPTY_STATE, K, noteCommitment, openAsRecipient, proveAction, stateCommitment, type AccountState, type Incoming, type NotePublic, type PoolContext } from './shroud.ts';
+import { EMPTY_STATE, K, RUN_SIZE, noteCommitment, openAsRecipient, proveAction, provePayRun, stateCommitment, type AccountState, type Incoming, type NotePublic, type PoolContext, type RunLine } from './shroud.ts';
 
 /** Purpose tags for secrets derived from the account key. */
 const TAG_SALT = 1;
@@ -200,17 +200,40 @@ type PaymentArg = { to: Address; commitment: Hex; ephX: Hex; ephY: Hex; ctR0: He
 const ZERO32 = toHex32(0n);
 const NO_PAYMENT: PaymentArg = { to: '0x0000000000000000000000000000000000000000', commitment: ZERO32, ephX: ZERO32, ephY: ZERO32, ctR0: ZERO32, ctR1: ZERO32, ctA0: ZERO32, ctA1: ZERO32, ctA2: ZERO32 };
 
-/** Build the proof and the arguments for `ShroudPool.act`. */
-export async function prepareAction(client: PublicClient, circuit: CompiledCircuit, pool: PoolInfo, wallet: WalletView, secret: bigint, opts: ActOptions): Promise<Prepared> {
-  const want = opts.collect ?? Math.min(K, wallet.pending.length);
-  const batch = wallet.pending.slice(0, want);
-  const incoming: Incoming[] = batch.map((e) => {
+/** The next `count` pending inbox entries, opened, ready to be collected by a proof. */
+function incomingBatch(wallet: WalletView, count: number | undefined): Incoming[] {
+  const want = count ?? Math.min(K, wallet.pending.length);
+  return wallet.pending.slice(0, want).map((e) => {
     if (e.amount === undefined) throw new Error('The next incoming payment cannot be read with this key, so it cannot be collected.');
     return e.isPublic ? { isPublic: true, amount: e.amount } : { isPublic: false, amount: e.amount, salt: e.salt!, commitment: e.note!.commitment };
   });
+}
 
+/** A sealed payment in the shape `ShroudPool` takes it. */
+function paymentArg(to: Address, note: NotePublic): PaymentArg {
+  return {
+    to,
+    commitment: toHex32(note.commitment),
+    ephX: toHex32(note.ephPub[0]),
+    ephY: toHex32(note.ephPub[1]),
+    ctR0: toHex32(note.ctRecipient[0]),
+    ctR1: toHex32(note.ctRecipient[1]),
+    ctA0: toHex32(note.ctAuditor[0]),
+    ctA1: toHex32(note.ctAuditor[1]),
+    ctA2: toHex32(note.ctAuditor[2]),
+  };
+}
+
+/** The day number the pool will use for a transaction sent now. */
+async function chainDay(client: PublicClient): Promise<number> {
   const block = await client.getBlock();
-  const today = Number(block.timestamp / SECONDS_PER_DAY);
+  return Number(block.timestamp / SECONDS_PER_DAY);
+}
+
+/** Build the proof and the arguments for `ShroudPool.act`. */
+export async function prepareAction(client: PublicClient, circuit: CompiledCircuit, pool: PoolInfo, wallet: WalletView, secret: bigint, opts: ActOptions): Promise<Prepared> {
+  const incoming = incomingBatch(wallet, opts.collect);
+  const today = await chainDay(client);
   const sentIndex = BigInt(wallet.sent.length);
   let recipientVerified = false;
   let pay: Parameters<typeof proveAction>[1]['pay'];
@@ -243,19 +266,7 @@ export async function prepareAction(client: PublicClient, circuit: CompiledCircu
   });
   const provingMs = performance.now() - started;
 
-  const payment: PaymentArg = built.note
-    ? {
-        to: opts.pay!.to,
-        commitment: toHex32(built.note.commitment),
-        ephX: toHex32(built.note.ephPub[0]),
-        ephY: toHex32(built.note.ephPub[1]),
-        ctR0: toHex32(built.note.ctRecipient[0]),
-        ctR1: toHex32(built.note.ctRecipient[1]),
-        ctA0: toHex32(built.note.ctAuditor[0]),
-        ctA1: toHex32(built.note.ctAuditor[1]),
-        ctA2: toHex32(built.note.ctAuditor[2]),
-      }
-    : NO_PAYMENT;
+  const payment: PaymentArg = built.note ? paymentArg(opts.pay!.to, built.note) : NO_PAYMENT;
   return {
     args: [toHex(built.proof.proof), toHex32(built.next.commit), BigInt(incoming.length), payment, opts.withdraw?.amount ?? 0n, opts.withdraw?.to ?? wallet.address],
     next: built.next,
@@ -271,6 +282,76 @@ export async function act(c: { publicClient: PublicClient; wallet: WalletClient 
   const hash = await c.wallet.writeContract({ address: pool.address, abi: ShroudPoolAbi, functionName: 'act', args: prepared.args, account: c.wallet.account!, chain: c.wallet.chain });
   const receipt = await c.publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error('the action reverted');
+  return { hash, provingMs: prepared.provingMs, gasUsed: receipt.gasUsed };
+}
+
+/** One payment of a pay run. */
+export type PayRunLine = { to: Address; amount: bigint; memo?: bigint };
+
+export type PreparedRun = { args: readonly [Hex, Hex, bigint, PaymentArg[]]; next: AccountState; provingMs: number };
+
+/**
+ * Build the proof and the arguments for `ShroudPool.payMany`: up to RUN_SIZE hidden payments
+ * with one proof. `circuit` is the compiled `payroll` circuit.
+ *
+ * Each line takes the next one-time key and note salt in the sender's sequence, the same ones
+ * it would have used as a single payment, so a wallet rebuilt from chain state reads a pay run
+ * exactly as it reads payments sent one by one.
+ */
+export async function preparePayRun(client: PublicClient, circuit: CompiledCircuit, pool: PoolInfo, wallet: WalletView, secret: bigint, lines: PayRunLine[], opts: { collect?: number } = {}): Promise<PreparedRun> {
+  if (lines.length < 1 || lines.length > RUN_SIZE) throw new Error(`A pay run has 1 to ${RUN_SIZE} payments.`);
+  const incoming = incomingBatch(wallet, opts.collect);
+  const today = await chainDay(client);
+
+  const recipients = new Map<Address, OnchainAccount>();
+  for (const to of new Set(lines.map((l) => l.to))) {
+    const recipient = await readAccount(client, pool.address, to);
+    if (!recipient.registered) throw new Error(to + ' has not created a Shroud account yet.');
+    recipients.set(to, recipient);
+  }
+  const firstSent = wallet.sent.length;
+  const runLines: RunLine[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const recipient = recipients.get(lines[i].to)!;
+    const index = BigInt(firstSent + i);
+    runLines.push({
+      amount: lines[i].amount,
+      recipientPk: recipient.pk,
+      recipientVerified: recipient.verified,
+      memo: lines[i].memo ?? 0n,
+      eph: await derive(secret, TAG_EPH, index),
+      noteSalt: await derive(secret, TAG_NOTE, index),
+    });
+  }
+
+  const started = performance.now();
+  const built = await provePayRun(circuit, {
+    ctx: pool,
+    account: BigInt(wallet.address),
+    state: wallet.state,
+    newSalt: await derive(secret, TAG_SALT, BigInt(wallet.account.actions + 1)),
+    today,
+    incoming,
+    lines: runLines,
+    senderVerified: wallet.account.verified,
+    senderFrozen: wallet.account.frozen,
+  });
+  const provingMs = performance.now() - started;
+  return {
+    args: [toHex(built.proof.proof), toHex32(built.next.commit), BigInt(incoming.length), built.notes.map((note, i) => paymentArg(lines[i].to, note))],
+    next: built.next,
+    provingMs,
+  };
+}
+
+/** Prove and send a pay run. Returns the transaction hash, how long proving took and the gas used. */
+export async function payMany(c: { publicClient: PublicClient; wallet: WalletClient }, circuit: CompiledCircuit, pool: PoolInfo, secret: bigint, lines: PayRunLine[], opts: { collect?: number } = {}): Promise<{ hash: Hex; provingMs: number; gasUsed: bigint }> {
+  const address = c.wallet.account!.address;
+  const view = await loadWallet(c.publicClient, pool, address, secret);
+  const prepared = await preparePayRun(c.publicClient, circuit, pool, view, secret, lines, opts);
+  const hash = await c.wallet.writeContract({ address: pool.address, abi: ShroudPoolAbi, functionName: 'payMany', args: prepared.args, account: c.wallet.account!, chain: c.wallet.chain });
+  const receipt = await c.publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error('the pay run reverted');
   return { hash, provingMs: prepared.provingMs, gasUsed: receipt.gasUsed };
 }
 

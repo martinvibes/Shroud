@@ -2,7 +2,7 @@
 //
 //   node scripts/build-circuits.ts [name ...]
 //
-// Output: circuits/target/<name>.json and contracts/src/verifiers/.
+// Output: circuits/target/<name>.json, contracts/src/verifiers/ and app/public/circuits/.
 import { compile, createFileManager } from '@noir-lang/noir_wasm';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,8 @@ const targetDir = path.join(circuitsDir, 'target');
 const verifierDir = path.join(root, 'contracts/src/verifiers');
 
 // name of the Noir package -> name of the Solidity verifier contract
-const CIRCUITS: Record<string, string> = { zkeval: 'ZkEvalVerifier', action: 'ActionVerifier' };
+const CIRCUITS: Record<string, string> = { zkeval: 'ZkEvalVerifier', action: 'ActionVerifier', payroll: 'PayrollVerifier' };
+const APP_CIRCUITS = ['action', 'payroll'];
 
 const wanted = process.argv.slice(2);
 const names = (wanted.length ? wanted : Object.keys(CIRCUITS)).filter((n) => fs.existsSync(path.join(circuitsDir, n)));
@@ -45,10 +46,12 @@ for (const name of names) {
   const compiled = await compile(fm, path.join(circuitsDir, name), () => {}, () => {});
   const program = compiled.program as unknown as CompiledCircuit;
   fs.writeFileSync(path.join(targetDir, `${name}.json`), JSON.stringify(program));
-  // The app proves in the browser, so it ships the compiled circuit too.
-  const appCircuits = path.join(root, 'app/public/circuits');
-  fs.mkdirSync(appCircuits, { recursive: true });
-  fs.writeFileSync(path.join(appCircuits, `${name}.json`), JSON.stringify(program));
+  // The app proves payments in the browser, so it ships those two compiled circuits too.
+  if (APP_CIRCUITS.includes(name)) {
+    const appCircuits = path.join(root, 'app/public/circuits');
+    fs.mkdirSync(appCircuits, { recursive: true });
+    fs.writeFileSync(path.join(appCircuits, `${name}.json`), JSON.stringify(program));
+  }
   const { base, specific } = splitVerifier(await solidityVerifier(program), CIRCUITS[name]);
   fs.writeFileSync(path.join(verifierDir, 'HonkBase.sol'), base);
   fs.writeFileSync(path.join(verifierDir, `${CIRCUITS[name]}.sol`), specific);
