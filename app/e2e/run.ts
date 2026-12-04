@@ -4,7 +4,10 @@
 //   pnpm --filter @shroud/app dev                                            (terminal 2)
 //   node e2e/run.ts                                                          (terminal 3)
 //
-// With APP_URL and APP_DIST set it tests a production build on a static server instead.
+// Two other ways to run it, each with APP_URL set to where the app is then served:
+//   APP_DIST=<folder>   the production build, on any static file server serving that folder
+//   APP_DEWEB=1         the production build published to DeWEB on the fork, served from the
+//                       chain by `node scripts/deweb-serve.ts --local` in sdk/
 //
 // It sets up a fresh pool, then walks three people through opening accounts, a deposit, a hidden
 // payment, a pay run and collecting, checks the auditor view, and photographs each screen.
@@ -34,19 +37,33 @@ console.log('setting up a pool on the fork');
 execFileSync('node', ['scripts/dev-fork.ts', alice, bob, carol], { cwd: path.join(root, 'sdk'), stdio: 'ignore' });
 const operatorKey = fs.readFileSync(path.join(root, 'deployments/local-operator.key'), 'utf8').trim();
 
-// To test the production build in place of the dev server, serve a folder with any static file
-// server, then set APP_URL to its address and APP_DIST to the folder. The build is made here,
-// after the setup, because the pool addresses are compiled into it.
+// The production build is made here, after the setup, because the pool addresses are compiled
+// into it.
 if (process.env.APP_DIST) {
   console.log('building the app into ' + process.env.APP_DIST);
-  execFileSync('npx', ['vite', 'build', '--outDir', process.env.APP_DIST, '--emptyOutDir'], { cwd: path.join(root, 'app'), stdio: 'ignore' });
+  execFileSync('npx', ['vite', 'build', '--outDir', process.env.APP_DIST, '--emptyOutDir'], { cwd: path.join(root, 'app'), stdio: 'ignore', env: { ...process.env, VITE_DEPLOYMENT: 'local' } });
+}
+if (process.env.APP_DEWEB) {
+  console.log('publishing the app to DeWEB on the fork (a few hundred transactions)');
+  execFileSync('node', ['scripts/deweb.ts', '--local', '--build', '--broadcast'], { cwd: path.join(root, 'sdk'), stdio: 'ignore' });
 }
 
 const browser = await chromium.launch();
 const errors: string[] = [];
+// The app should talk to its own origin and to the chain, and to nobody else.
+const rpcOrigin = new URL((JSON.parse(fs.readFileSync(path.join(root, 'deployments/local.json'), 'utf8')) as { rpc: string }).rpc).origin;
+const outside = new Set<string>();
 const open = async (key?: string, viewport = { width: 1280, height: 900 }) => {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
+  // Anything the page's content security policy blocked is a failure too.
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) errors.push(m.text());
+  });
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.protocol.startsWith('http') && url.origin !== new URL(APP).origin && url.origin !== rpcOrigin) outside.add(url.origin);
+  });
   await page.goto(APP + '/' + (key ? '?dev=' + key : ''));
   return page;
 };
@@ -189,6 +206,11 @@ await phone.getByText('This payment passes.').waitFor({ timeout: 30_000 });
 await shot(phone, '18-phone-run');
 
 await browser.close();
+if (process.env.APP_DEWEB) {
+  const reported = (await (await fetch(APP + '/.tape/violations')).json()) as string[];
+  errors.push(...reported.map((r) => 'policy violation: ' + r.slice(0, 200)));
+}
+if (outside.size) errors.push('the app made requests to ' + [...outside].join(', '));
 if (errors.length) {
   console.log('\npage errors:\n  ' + [...new Set(errors)].slice(0, 8).join('\n  '));
   process.exit(1);

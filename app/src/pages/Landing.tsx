@@ -1,6 +1,6 @@
 // The first screen: the privacy model, shown on one envelope.
 import { useState } from 'react';
-import { deployment, EXPLORER } from '../lib/deployment.ts';
+import { deployment, EXPLORER, tapeName } from '../lib/deployment.ts';
 import { money, shortAddress } from '../lib/format.ts';
 import { useStore } from '../lib/store.tsx';
 import { Envelope, Money } from '../ui.tsx';
@@ -23,6 +23,7 @@ export function Landing({ onConnect }: { onConnect: () => void }) {
   const [viewer, setViewer] = useState<Viewer>('public');
   const unit = symbol || 'USDG';
   const seen = SEEN_BY.find((s) => s.id === viewer)!;
+  const here = tapeName();
 
   return (
     <>
@@ -146,6 +147,22 @@ export function Landing({ onConnect }: { onConnect: () => void }) {
               <dd className="num">
                 {money(pool.accountCap)} {unit} per account while Shroud is unaudited
               </dd>
+              {here ? (
+                <>
+                  <dt>This app</dt>
+                  <dd>
+                    Every file of it is stored on X Layer, at <span className="addr">tape://{here.name}</span>
+                    {here.circuit === pool.ruleId ? ', in the container that belongs to the rulebook circuit' : ''}
+                  </dd>
+                </>
+              ) : deployment.site ? (
+                <>
+                  <dt>This app</dt>
+                  <dd>
+                    Also stored on X Layer itself, at <a href={deployment.site.url}>tape://{deployment.site.name}</a>
+                  </dd>
+                </>
+              ) : null}
             </dl>
           </div>
         </section>

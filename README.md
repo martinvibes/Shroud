@@ -87,7 +87,7 @@ Each verifier contract is 18.4 KB and the pool is 15.6 KB. `node scripts/circuit
 |---|---|
 | `circuits/` | Noir: Poseidon2, Grumpkin encryption, the TAP-02 interpreter, the `zkeval`, `action` and `payroll` circuits |
 | `contracts/` | Solidity: `ShroudPool`, `ZkEval`, TapeOut bindings, generated UltraHonk verifiers, tests |
-| `sdk/` | TypeScript: TAP-02 tools and circuit builder, rulebook, keys, proving, wallet, deploy scripts |
+| `sdk/` | TypeScript: TAP-02 tools and circuit builder, rulebook, keys, proving, wallet, deploy and DeWEB publishing scripts |
 | `app/` | The web app (React, no wallet library, proves in the browser) |
 
 ## Run it
@@ -128,6 +128,28 @@ node scripts/deploy.ts --broadcast  # tapes out the rulebook and deploys
 ```
 
 The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 25 million gas. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+
+## Put the app on DeWEB
+
+The app can live on X Layer itself. DeWEB stores a site's files in a contract, under the container of one circuit NFT, and Shroud's app goes in the container of its own rulebook circuit: the chip that decides which payments are allowed is also the address of the app. For rulebook circuit 1036 on processor 222 the address would be `tape://1036.2.222.tape`, which any browser opens at `https://1036-2-222.tapekit.org`.
+
+```sh
+cd sdk
+node scripts/deweb.ts --build              # prints the files, the transactions and the cost, sends nothing
+node scripts/deweb.ts --build --broadcast  # opens the container, uploads, activates the name, reads every file back
+```
+
+Deploy to mainnet first, because the pool addresses are compiled into the app. The same wallet publishes: it owns the rulebook circuit. The upload is about 13.4 MB in about 565 transactions and about 3 billion gas. Opening the container costs 0.08 OKB once and the gas is about 0.06 OKB at 0.02 gwei. Running it again only sends what changed, and an interrupted upload resumes where it stopped.
+
+What makes the build fit DeWEB:
+
+- **Nothing is fetched from outside X Layer.** The app, its fonts, the circuits, the prover and the proving parameters are all in the container. The only requests a page makes are to an X Layer RPC and to the wallet.
+- **Relative paths and hash routing**, so the same build runs at any origin.
+- **One proving thread.** DeWEB pages are not cross-origin isolated. A payment proof takes about 1.4 seconds on one thread and a pay run of 12 about 6 seconds.
+
+`node scripts/deweb-serve.ts` serves a container's site from the chain on your own machine. It reads every file from the SiteRegistry contract, checks it against the SHA-256 stored with it, and sends it with the same Content-Security-Policy as the TapeKit gateway. Add `--local` to both scripts to publish and serve on a fork. That is how the DeWEB build is tested: the app is published to the fork's copy of the real DeWEB contracts, every file is read back and compared, and the whole browser walkthrough runs against the app as served from the chain. The walkthrough fails if the page breaks the security policy or asks any host other than its own origin and the RPC for anything.
+
+It has not been published to mainnet yet.
 
 ## Limits and risks
 

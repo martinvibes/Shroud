@@ -6,17 +6,21 @@
 // Tapes out the rulebook on a real TapeOut processor, deploys a test stablecoin, the verifiers and
 // a pool, and gives each listed address OKB for gas and 1,000 test dollars. Writes
 // deployments/local.json, which the app reads when it is pointed at the fork.
+//
+// If the fork still holds the rulebook circuit from the last run, it is used again. That saves a
+// tape-out, and it keeps the circuit's DeWEB container, so a site published there stays put.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPublicClient, createWalletClient, getAddress, http, parseEther, type Address, type PublicClient } from 'viem';
+import { createPublicClient, createWalletClient, getAddress, http, parseAbi, parseEther, toHex, type Address, type PublicClient } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { TestUSDAbi, TestUSDBytecode } from '../src/abi/TestUSD.ts';
 import { deploy } from '../src/deploy.ts';
 import { toHex32 } from '../src/field.ts';
 import { shutdown } from '../src/prover.ts';
+import { buildRulebook } from '../src/rulebook.ts';
 import { setup } from '../src/setup.ts';
-import { xlayer } from '../src/tapeout.ts';
+import { processorAbi, xlayer } from '../src/tapeout.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RPC = process.env.FORK_RPC ?? 'http://127.0.0.1:8546';
@@ -35,8 +39,27 @@ const c = { publicClient, wallet };
 const fund = (a: Address) => publicClient.request({ method: 'anvil_setBalance' as never, params: [a, toHex32(parseEther('10'))] as never });
 await fund(wallet.account.address);
 
+/** The rulebook circuit of the last run, if this fork still has it and this operator still owns it. */
+async function lastRulebook(): Promise<{ processor: Address; id: bigint } | undefined> {
+  const file = path.join(root, 'deployments/local.json');
+  if (!fs.existsSync(file)) return undefined;
+  const { rule } = JSON.parse(fs.readFileSync(file, 'utf8')) as { rule: { processor: Address; id: number } };
+  try {
+    const [netlist, owner] = await Promise.all([
+      publicClient.readContract({ address: rule.processor, abi: processorAbi, functionName: 'netlist', args: [BigInt(rule.id)] }),
+      publicClient.readContract({ address: rule.processor, abi: parseAbi(['function ownerOf(uint256) view returns (address)']), functionName: 'ownerOf', args: [BigInt(rule.id)] }),
+    ]);
+    const same = netlist === toHex(buildRulebook().netlist) && owner.toLowerCase() === wallet.account.address.toLowerCase();
+    return same ? { processor: rule.processor, id: BigInt(rule.id) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const reuse = await lastRulebook();
+if (reuse) console.log('using the rulebook circuit from the last run: ' + reuse.id);
 const token = await deploy(c, TestUSDAbi, TestUSDBytecode);
-const deployment = await setup(c, { tokens: [{ symbol: 'tUSD', address: token }], ruleDelay: 60n }, (s) => console.log(s));
+const deployment = await setup(c, { tokens: [{ symbol: 'tUSD', address: token }], ruleDelay: 60n, ruleProcessor: reuse?.processor, ruleId: reuse?.id }, (s) => console.log(s));
 
 for (const a of process.argv.slice(2).map((s) => getAddress(s.toLowerCase()))) {
   await fund(a);
