@@ -1,0 +1,69 @@
+// Setting up Shroud on a chain: tape out the rulebook, deploy the verifier and the pools.
+// Shared by the mainnet deploy script, the local dev script and the end-to-end test.
+import type { Address } from 'viem';
+import { AUDITOR_MESSAGE, publicKey, secretFromSignature } from './crypto.ts';
+import { deployActionVerifier, deployPool, type Clients } from './deploy.ts';
+import { buildRulebook } from './rulebook.ts';
+import { tapeout } from './tapeout-write.ts';
+
+/** A processor on X Layer mainnet that sells NAND transistors for OKB (number 222, "9898"). */
+export const DEFAULT_RULE_PROCESSOR: Address = '0x60918C204F3c94630D3D793738Fc36293c8405D6';
+
+/** Limits in the token's smallest unit. */
+export type Limits = { t1: bigint; t2: bigint; dailyLimit: bigint; accountCap: bigint; poolCap: bigint };
+
+/** Small limits for an unaudited demo with 6-decimal stablecoins. */
+export const DEMO_LIMITS: Limits = {
+  t1: 5_000_000n, // 5: above this the sender must be verified and attach a memo
+  t2: 20_000_000n, // 20: above this the recipient must be verified too
+  dailyLimit: 50_000_000n, // 50 a day per sender
+  accountCap: 100_000_000n, // 100 deposited per account, ever
+  poolCap: 5_000_000_000n, // 5,000 in the pool
+};
+
+export type SetupOptions = {
+  tokens: { symbol: string; address: Address }[];
+  ruleProcessor?: Address;
+  /** An already taped-out rulebook circuit. If absent, the default rulebook is taped out. */
+  ruleId?: bigint;
+  limits?: Limits;
+  ruleDelay?: bigint;
+};
+
+export type Deployment = {
+  chainId: number;
+  block: number;
+  operator: Address;
+  verifier: Address;
+  rule: { processor: Address; id: number; gates: number };
+  pools: { symbol: string; token: Address; address: Address }[];
+};
+
+/** The auditor key of a wallet: derived from its signature over a fixed message. */
+export async function auditorSecret(c: Clients): Promise<bigint> {
+  const signature = await c.wallet.signMessage({ account: c.wallet.account!, message: AUDITOR_MESSAGE });
+  return secretFromSignature(signature);
+}
+
+export async function setup(c: Clients, o: SetupOptions, log: (s: string) => void = () => {}): Promise<Deployment> {
+  const operator = c.wallet.account!.address;
+  const processor = o.ruleProcessor ?? DEFAULT_RULE_PROCESSOR;
+  const rulebook = buildRulebook();
+  let ruleId = o.ruleId;
+  if (ruleId === undefined) {
+    ruleId = await tapeout(c, processor, rulebook.netlist, rulebook.nIn, rulebook.nOut);
+    log('rulebook taped out: circuit ' + ruleId + ' on ' + processor);
+  }
+  const verifier = await deployActionVerifier(c);
+  log('verifier deployed: ' + verifier);
+  const auditorPk = await publicKey(await auditorSecret(c));
+  const limits = o.limits ?? DEMO_LIMITS;
+  const pools = [];
+  for (const t of o.tokens) {
+    const address = await deployPool(c, { token: t.address, verifier, ruleProcessor: processor, ruleId, auditorPk, ...limits, ruleDelay: o.ruleDelay ?? 3600n, operator });
+    log(t.symbol + ' pool deployed: ' + address);
+    pools.push({ symbol: t.symbol, token: t.address, address });
+  }
+  const block = await c.publicClient.getBlockNumber();
+  return { chainId: c.publicClient.chain!.id, block: Number(block), operator, verifier, rule: { processor, id: Number(ruleId), gates: rulebook.gates.length }, pools };
+}

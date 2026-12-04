@@ -1,5 +1,5 @@
 // Keys and encryption on Grumpkin, mirroring `circuits/lib/src/enc.nr`.
-import { keccak256, type Hex } from 'viem';
+import { hexToBytes, keccak256, type Hex } from 'viem';
 import { FR, fromBytes, mod, toBytes32 } from './field.ts';
 import { barretenberg, poseidon2 } from './prover.ts';
 
@@ -12,9 +12,16 @@ const G = { x: toBytes32(1n), y: toBytes32(1763168388118497537016525588755178161
 export const KEY_MESSAGE =
   'Shroud key v1\n\nSign this message to unlock your Shroud account.\nIt is free and sends no transaction.\n\nOnly sign this on a Shroud site you trust: this signature controls your hidden balance.';
 
-/** Derive the Shroud secret key from a wallet signature over `KEY_MESSAGE`. */
+/**
+ * The message a wallet signs to derive a pool's auditor key. The auditor is whoever can sign
+ * this with the wallet that deployed the pool, so no key file has to be stored or shared.
+ */
+export const AUDITOR_MESSAGE =
+  'Shroud auditor key v1\n\nSign this message to unlock the auditor view.\nIt is free and sends no transaction.\n\nThis signature can decrypt every payment amount in pools that use this auditor key. Never sign it for anyone else.';
+
+/** Derive a secret key from a wallet signature over `KEY_MESSAGE` or `AUDITOR_MESSAGE`. */
 export function secretFromSignature(signature: Hex): bigint {
-  const sk = fromBytes(Uint8Array.from(Buffer.from(keccak256(signature).slice(2), 'hex'))) % FR;
+  const sk = fromBytes(hexToBytes(keccak256(signature))) % FR;
   if (sk === 0n) throw new Error('degenerate key');
   return sk;
 }

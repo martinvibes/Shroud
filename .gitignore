@@ -19,3 +19,7 @@ target/
 research_notes/
 reports/
 .DS_Store
+
+# local development on a fork
+deployments/local.json
+*.key
