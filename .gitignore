@@ -1,0 +1,21 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+.vite/
+out/
+cache/
+broadcast/
+target/
+*.tsbuildinfo
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# local tooling and planning notes (kept out of the public repo)
+.claude/
+research_notes/
+reports/
+.DS_Store

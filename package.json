@@ -1,0 +1,10 @@
+{
+  "name": "shroud",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Confidential stablecoin payments on X Layer, governed by a public TapeOut rulebook",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "packageManager": "pnpm@10.34.5"
+}
