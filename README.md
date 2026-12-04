@@ -6,7 +6,7 @@ Everyone can see who you paid. Nobody can see how much.
 
 > **Status.** Built for X Layer TapeOut Accelerate. Everything below runs end to end on a fork of X Layer mainnet, against the real TapeOut factory and a real TapeOut processor. It is not deployed to mainnet yet: addresses will be added to `deployments/xlayer.json` when it is. Shroud is unaudited and its deposits are capped.
 
-**中文简介。** Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。
+**中文简介。** Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。支持批量发薪：一个证明、一笔交易最多向 12 个账户付款，每个收款人只能看到自己的金额。
 
 ## The problem
 
@@ -18,6 +18,7 @@ Every payment on X Layer is fully public. Anyone you pay can see your whole bala
 - **Parties stay public.** The chain shows who paid whom. Shroud is confidential, not anonymous, so it is not a mixer.
 - **One named auditor key can read every amount** and every memo. Deposits and withdrawals are public.
 - **A public rulebook decides what is allowed.** It is a TapeOut circuit. A payment is only provable if that circuit outputs ALLOW.
+- **Pay runs.** One proof and one transaction pay up to 12 accounts. Each person can open only their own amount. The rulebook is asked about every payment separately.
 
 ## Where TapeOut does real work
 
@@ -25,7 +26,7 @@ TapeOut circuits take public inputs. Shroud runs a TapeOut circuit on **private*
 
 | Piece | What it does |
 |---|---|
-| **A TAP-02 interpreter in Noir** (`circuits/lib/src/tap02.nr`) | Evaluates any NAND-only netlist supplied as data, so one compiled circuit and one verifier serve every small TapeOut chip. |
+| **A TAP-02 interpreter in Noir** (`circuits/lib/src/tap02.nr`) | Evaluates any NAND-only netlist supplied as data, so one compiled circuit and one verifier serve every small TapeOut chip. Running a chip of up to 128 gates costs about 1,100 proof gates, so a proof can run it many times. |
 | **Binding to the on-chain chip** (`contracts/src/ShroudPool.sol`) | On every payment the pool reads the rulebook's netlist from the TapeOut processor, checks it against a pinned hash and passes it to the verifier as public inputs. A proof made for any other rule fails. |
 | **The rulebook chip** (`sdk/src/rulebook.ts`) | 8 yes/no facts in, one answer out, 15 NAND gates. It is checked against its plain-language rule on all 256 inputs, and against the real processor's `eval` on all 256 inputs. |
 | **Rule changes without new cryptography** | To change policy the operator points the pool at a different TapeOut circuit, after a timelock. The proof circuit and the verifier do not change. |
@@ -44,9 +45,11 @@ Small payments move freely. Above the first threshold the sender must be verifie
 ## How a payment works
 
 1. **Deposit.** You move a stablecoin into the pool. The amount is public.
-2. **Pay.** Your browser proves, in about a second, that you have the balance, that the amount is encrypted correctly to the recipient and to the auditor, and that the rulebook allowed it.
+2. **Pay.** Your browser proves, in under a second, that you have the balance, that the amount is encrypted correctly to the recipient and to the auditor, and that the rulebook allowed it.
 3. **Collect.** The recipient folds the payment into their own hidden balance with their own proof.
 4. **Withdraw.** You move money out to any address. The amount is public.
+
+A **pay run** is step 2 for up to 12 people at once (`circuits/payroll`, `ShroudPool.payMany`). The proof runs the rulebook chip once for each payment, in order, with the sender's total for the day growing as it goes, so the outcome is the same as sending the payments one by one. If the rulebook refuses any payment in the run, no proof exists and nobody is paid.
 
 A wallet keeps nothing in local storage. Every secret is derived from one wallet signature and counters the pool stores, so a balance can be rebuilt on a new device from chain state alone. Payment data is kept in contract state, not only in logs, because X Layer's public RPC serves logs for 100 blocks at a time.
 
@@ -57,18 +60,32 @@ A wallet keeps nothing in local storage. Every secret is derived from one wallet
 | Proof of a real mainnet chip (FAB-Genisis #65) on hidden inputs, verified on a mainnet fork with the netlist read live from the processor | Accepted. Rejected for a wrong output, a different chip and a non-processor address. |
 | Rulebook taped out on a real TapeOut processor on a mainnet fork | The processor's `eval` matches on all 256 inputs. |
 | Deposit, hidden payment, collect and withdraw with real proofs | Pass. |
+| A pay run with real proofs | 4 payments and a full run of 12 pass, each with one proof and one transaction. A run with one refused line pays nobody. |
 | Rulebook refusals | A payment over the threshold from an unverified sender, or without a memo, cannot be proved. |
-| Who can read an amount | The recipient and the auditor can. A different key cannot. |
-| Wallet recovery from chain state | The rebuilt balance matches. |
-| The app in a real browser | A headless-browser run walks two people through the whole flow. |
+| Who can read an amount | The recipient and the auditor can. A different key cannot, including another person paid in the same run. |
+| Wallet recovery from chain state | The rebuilt balance matches, after single payments and after pay runs. |
+| The app in a real browser | A headless-browser run walks three people through the whole flow, including a pay run. It also passes against the production build on a plain static file server. |
 
-Measured on an M-series laptop: a payment proof takes about 1.3 seconds in the browser, verification costs about 3 million gas, and the verifier contract is 18.4 KB.
+Measured on an M-series laptop, in headless Chrome, against a fork of X Layer mainnet:
+
+| | Proof time | Proof time on one thread | Gas |
+|---|---|---|---|
+| One hidden payment | 0.5 s | 1.4 s | 3.1 million |
+| A pay run of 12 | 1.9 s | 6.0 s | 6.2 million, about 518,000 per payment |
+
+| Circuit | Gates | What it proves |
+|---|---|---|
+| `action` | 12,472 | one account step: collect, one payment, a withdrawal |
+| `payroll` | 60,730 | one account step with 12 payments |
+| `zkeval` | 9,234 | any small TapeOut chip on hidden inputs |
+
+Each verifier contract is 18.4 KB and the pool is 15.6 KB. `node scripts/circuit-size.ts` in `sdk/` prints the gate counts.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `circuits/` | Noir: Poseidon2, Grumpkin encryption, the TAP-02 interpreter, the `zkeval` and `action` circuits |
+| `circuits/` | Noir: Poseidon2, Grumpkin encryption, the TAP-02 interpreter, the `zkeval`, `action` and `payroll` circuits |
 | `contracts/` | Solidity: `ShroudPool`, `ZkEval`, TapeOut bindings, generated UltraHonk verifiers, tests |
 | `sdk/` | TypeScript: TAP-02 tools and circuit builder, rulebook, keys, proving, wallet, deploy scripts |
 | `app/` | The web app (React, no wallet library, proves in the browser) |
@@ -110,7 +127,7 @@ node scripts/deploy.ts              # prints the plan and the cost, sends nothin
 node scripts/deploy.ts --broadcast  # tapes out the rulebook and deploys
 ```
 
-The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 25 million gas. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
 
 ## Limits and risks
 
@@ -121,7 +138,9 @@ The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB
 - **TapeOut itself is unaudited** and its factory is still upgradeable. Shroud pins the rulebook's netlist hash and refuses to act if it changes.
 - **Rulebook chips** must be NAND-only with 8 inputs and 1 output, up to 128 gates. REF and LATCH records are not supported.
 - **Key derivation** uses a wallet signature, so smart-contract wallets cannot open an account yet.
+- **Pay runs** carry up to 12 payments. The app keeps any further lines for the next run, which is another proof and another transaction.
 - **Proving** has been measured on desktop Chrome. Phones have not been tested.
+- **Proving parameters.** The app serves its own copy of the public reference string its circuits need (4 MB, hash-checked when it is fetched at build time), so a visitor's browser asks no third party for it.
 
 ## Licence
 
