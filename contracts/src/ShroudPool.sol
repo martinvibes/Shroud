@@ -126,6 +126,8 @@ contract ShroudPool {
     mapping(address => uint256) public withdrawn;
     mapping(address => Note[]) internal _inbox;
     mapping(address => SentRef[]) internal _sent;
+    /// @dev Every hidden payment, in order, so the auditor can list them without event logs.
+    SentRef[] internal _hidden;
 
     uint256 private _lock = 1;
 
@@ -343,6 +345,7 @@ contract ShroudPool {
                 })
             );
             _sent[msg.sender].push(SentRef({to: pay.to, index: uint32(noteIndex)}));
+            _hidden.push(SentRef({to: pay.to, index: uint32(noteIndex)}));
         }
         emit Acted(msg.sender, commitNew, collect, pay.to, noteIndex, withdrawAmount);
 
@@ -433,6 +436,24 @@ contract ShroudPool {
         for (uint256 i = from; i < end; ++i) {
             refs[i - from] = all[i];
             notes[i - from] = _inbox[all[i].to][all[i].index];
+        }
+    }
+
+    /// @notice How many hidden payments the pool has ever carried.
+    function hiddenLength() external view returns (uint256) {
+        return _hidden.length;
+    }
+
+    /// @notice Up to `count` hidden payments across the whole pool, starting at `from`, oldest
+    ///         first. Amounts are still encrypted: only the recipient and the auditor can read them.
+    function hidden(uint256 from, uint256 count) external view returns (SentRef[] memory refs, Note[] memory notes) {
+        uint256 end = from + count > _hidden.length ? _hidden.length : from + count;
+        if (from >= end) return (refs, notes);
+        refs = new SentRef[](end - from);
+        notes = new Note[](end - from);
+        for (uint256 i = from; i < end; ++i) {
+            refs[i - from] = _hidden[i];
+            notes[i - from] = _inbox[_hidden[i].to][_hidden[i].index];
         }
     }
 

@@ -23,3 +23,6 @@ reports/
 # local development on a fork
 deployments/local.json
 *.key
+
+# screenshots from the browser test
+app/e2e/shots/
