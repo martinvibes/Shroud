@@ -15,6 +15,9 @@ const SEEN_BY: { id: Viewer; label: string; line: string }[] = [
 
 const SAMPLE = 1_240_000_000n; // 1,240.00
 
+// Made-up addresses for the illustration of a pay run.
+const TEAM = ['0xB0b0000000000000000000000000000000001a2b', '0xCa70000000000000000000000000000000007e11', '0xDa9e00000000000000000000000000000000f00d', '0xE1150000000000000000000000000000000042aa'];
+
 export function Landing({ onConnect }: { onConnect: () => void }) {
   const { pool, symbol } = useStore();
   const [viewer, setViewer] = useState<Viewer>('public');
@@ -93,6 +96,28 @@ export function Landing({ onConnect }: { onConnect: () => void }) {
             <p className="muted">The amount is encrypted to the recipient and to the pool's auditor key. Nobody else can read it.</p>
           </li>
         </ol>
+      </section>
+
+      <section className="cols even team">
+        <div className="stack">
+          <h2>Paying a whole team</h2>
+          <p className="muted">
+            One proof and one transaction carry up to 12 hidden payments. The rulebook is asked about every payment on its own, each person can open only their own amount, and the chain shows the same covered line for all of them.
+          </p>
+        </div>
+        <div className="flat sheet-pad stack">
+          <div className="small muted">What X Layer records for a pay run</div>
+          <ul className="run-public">
+            {TEAM.map((to) => (
+              <li key={to}>
+                <span>
+                  {shortAddress('0xA11ce0000000000000000000000000000000c0de')} paid <span className="addr">{shortAddress(to)}</span>
+                </span>
+                <Money />
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       {deployment && pool ? (

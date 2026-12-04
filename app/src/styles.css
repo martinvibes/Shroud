@@ -1071,6 +1071,11 @@ button.cover:hover {
   padding-left: 16px;
 }
 
+.team {
+  margin-top: 64px;
+  align-items: center;
+}
+
 @media (max-width: 880px) {
   .cols.run-cols {
     grid-template-columns: minmax(0, 1fr);
