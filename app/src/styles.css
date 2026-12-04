@@ -167,6 +167,8 @@ select {
   margin-left: 8px;
 }
 .nav a {
+  flex: none;
+  white-space: nowrap;
   padding: 7px 12px;
   border-radius: 999px;
   color: var(--ink-2);
@@ -193,6 +195,7 @@ select {
 .pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 8px;
   padding: 7px 12px;
   border-radius: 999px;
@@ -721,7 +724,6 @@ button.cover:hover {
 }
 .hero h1 span + span {
   margin-top: 0.18em;
-  color: var(--tint);
 }
 .hero .lede {
   margin-top: 22px;
@@ -888,6 +890,24 @@ button.cover:hover {
 @media (max-width: 560px) {
   .frame {
     padding: 0 16px 72px;
+  }
+  .top {
+    gap: 10px;
+    padding: 16px 0 12px;
+  }
+  .wordmark {
+    font-size: 1.12rem;
+  }
+  .wordmark img {
+    width: 24px;
+    height: 24px;
+  }
+  /* The address pill is enough at this width. */
+  .pill.warn {
+    display: none;
+  }
+  .top-end .seg button {
+    padding: 6px 10px;
   }
   .sheet-pad {
     padding: 20px;
