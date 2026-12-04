@@ -25,7 +25,9 @@ export function Landing({ onConnect }: { onConnect: () => void }) {
     <>
       <section className="hero">
         <div>
-          <h1>Everyone can see who you paid. Nobody can see how much.</h1>
+          <h1>
+            <span>Everyone can see who you paid.</span> <span>Nobody can see how much.</span>
+          </h1>
           <p className="lede">
             Shroud is confidential stablecoin payments on X Layer. Amounts and balances stay covered. A public rulebook decides what is allowed, and an auditor key can read every amount.
           </p>

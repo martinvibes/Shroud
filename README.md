@@ -2,24 +2,127 @@
 
 **Confidential stablecoin payments on X Layer, governed by a public TapeOut rulebook.**
 
-Public rules, private amounts.
+Everyone can see who you paid. Nobody can see how much.
 
-- You pay someone in USDG or USDT0 on X Layer. The chain shows who paid whom, but not how much. Balances are hidden too.
-- An auditor key can decrypt every amount. Deposits and withdrawals are public. Shroud is confidential, not anonymous.
-- The rules a payment must pass live in a frozen, public [TapeOut](https://tapeout.net) circuit. Each payment carries a zero-knowledge proof that this exact circuit said ALLOW on facts nobody else can see.
+> **Status.** Built for X Layer TapeOut Accelerate. Everything below runs end to end on a fork of X Layer mainnet, against the real TapeOut factory and a real TapeOut processor. It is not deployed to mainnet yet: addresses will be added to `deployments/xlayer.json` when it is. Shroud is unaudited and its deposits are capped.
 
-> Status: in development for the X Layer TapeOut Accelerate hackathon. Unaudited. Do not use with funds you cannot afford to lose.
+**中文简介。** Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。
+
+## The problem
+
+Every payment on X Layer is fully public. Anyone you pay can see your whole balance and history, and so can anyone who knows your address. That blocks payroll, supplier payments and ordinary person-to-person transfers. Other payment-focused chains are shipping confidentiality; X Layer has no privacy feature of any kind.
+
+## What Shroud does
+
+- **Amounts and balances are hidden.** A payment is stored as a commitment, with the amount encrypted to the recipient.
+- **Parties stay public.** The chain shows who paid whom. Shroud is confidential, not anonymous, so it is not a mixer.
+- **One named auditor key can read every amount** and every memo. Deposits and withdrawals are public.
+- **A public rulebook decides what is allowed.** It is a TapeOut circuit. A payment is only provable if that circuit outputs ALLOW.
+
+## Where TapeOut does real work
+
+TapeOut circuits take public inputs. Shroud runs a TapeOut circuit on **private** inputs, inside a zero-knowledge proof.
+
+| Piece | What it does |
+|---|---|
+| **A TAP-02 interpreter in Noir** (`circuits/lib/src/tap02.nr`) | Evaluates any NAND-only netlist supplied as data, so one compiled circuit and one verifier serve every small TapeOut chip. |
+| **Binding to the on-chain chip** (`contracts/src/ShroudPool.sol`) | On every payment the pool reads the rulebook's netlist from the TapeOut processor, checks it against a pinned hash and passes it to the verifier as public inputs. A proof made for any other rule fails. |
+| **The rulebook chip** (`sdk/src/rulebook.ts`) | 8 yes/no facts in, one answer out, 15 NAND gates. It is checked against its plain-language rule on all 256 inputs, and against the real processor's `eval` on all 256 inputs. |
+| **Rule changes without new cryptography** | To change policy the operator points the pool at a different TapeOut circuit, after a timelock. The proof circuit and the verifier do not change. |
+| **zkEval** (`contracts/src/ZkEval.sol`) | A standalone verifier: prove that any NAND-only TapeOut chip (up to 16 inputs, 128 gates, 8 outputs) produced an output on inputs that stay hidden. |
+
+The default rulebook:
+
+```
+ALLOW = not PAUSED and not SENDER_FROZEN and not OVER_DAILY
+        and (not OVER_T1 or (SENDER_VERIFIED and TRAVEL_MEMO))
+        and (not OVER_T2 or RECIPIENT_VERIFIED)
+```
+
+Small payments move freely. Above the first threshold the sender must be verified and must attach an encrypted memo for the auditor. Above the second, the recipient must be verified too. The chain never learns which side of a threshold a payment was on.
+
+## How a payment works
+
+1. **Deposit.** You move a stablecoin into the pool. The amount is public.
+2. **Pay.** Your browser proves, in about a second, that you have the balance, that the amount is encrypted correctly to the recipient and to the auditor, and that the rulebook allowed it.
+3. **Collect.** The recipient folds the payment into their own hidden balance with their own proof.
+4. **Withdraw.** You move money out to any address. The amount is public.
+
+A wallet keeps nothing in local storage. Every secret is derived from one wallet signature and counters the pool stores, so a balance can be rebuilt on a new device from chain state alone. Payment data is kept in contract state, not only in logs, because X Layer's public RPC serves logs for 100 blocks at a time.
+
+## What has been verified
+
+| Check | Result |
+|---|---|
+| Proof of a real mainnet chip (FAB-Genisis #65) on hidden inputs, verified on a mainnet fork with the netlist read live from the processor | Accepted. Rejected for a wrong output, a different chip and a non-processor address. |
+| Rulebook taped out on a real TapeOut processor on a mainnet fork | The processor's `eval` matches on all 256 inputs. |
+| Deposit, hidden payment, collect and withdraw with real proofs | Pass. |
+| Rulebook refusals | A payment over the threshold from an unverified sender, or without a memo, cannot be proved. |
+| Who can read an amount | The recipient and the auditor can. A different key cannot. |
+| Wallet recovery from chain state | The rebuilt balance matches. |
+| The app in a real browser | A headless-browser run walks two people through the whole flow. |
+
+Measured on an M-series laptop: a payment proof takes about 1.3 seconds in the browser, verification costs about 3 million gas, and the verifier contract is 18.4 KB.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `circuits/` | Noir circuits: the TAP-02 netlist interpreter and the payment circuit |
-| `contracts/` | Solidity: the Shroud pool, the proof verifier, TapeOut bindings, fork tests |
-| `sdk/` | TypeScript: TAP-02 tools, keys, notes, proving |
-| `app/` | The web app |
-| `docs/` | Design notes |
+| `circuits/` | Noir: Poseidon2, Grumpkin encryption, the TAP-02 interpreter, the `zkeval` and `action` circuits |
+| `contracts/` | Solidity: `ShroudPool`, `ZkEval`, TapeOut bindings, generated UltraHonk verifiers, tests |
+| `sdk/` | TypeScript: TAP-02 tools and circuit builder, rulebook, keys, proving, wallet, deploy scripts |
+| `app/` | The web app (React, no wallet library, proves in the browser) |
+
+## Run it
+
+Requirements: Node 22.18 or later, pnpm, and [Foundry](https://book.getfoundry.sh/).
+
+```sh
+pnpm install
+cd contracts && forge build && cd ..
+
+# unit tests
+cd sdk && node --test test/*.test.ts && cd ..
+cd contracts && forge test && cd ..          # includes a fork test against X Layer mainnet
+
+# end to end on a local fork of X Layer mainnet
+anvil --fork-url https://rpc.xlayer.tech --port 8546 --chain-id 196    # terminal 1
+cd sdk && node scripts/e2e-fork.ts                                      # terminal 2
+```
+
+To use the app against the fork:
+
+```sh
+cd sdk && node scripts/dev-fork.ts 0xYourWalletAddress     # sets up a pool and funds your address with test dollars
+cd ../app && pnpm dev                                      # http://localhost:5199
+```
+
+Point your wallet's X Layer network at `http://127.0.0.1:8546` while testing on the fork.
+
+To rebuild the circuits and verifiers after changing Noir code: `cd sdk && node scripts/build-circuits.ts`, then `forge build` and `node scripts/export-abi.ts`.
+
+## Deploy to X Layer mainnet
+
+```sh
+cp .env.example .env        # set DEPLOYER_KEY
+cd sdk
+node scripts/deploy.ts              # prints the plan and the cost, sends nothing
+node scripts/deploy.ts --broadcast  # tapes out the rulebook and deploys
+```
+
+The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+
+## Limits and risks
+
+- **Unaudited.** The contracts, the circuits and the generated verifier have not been audited. The demo limits cap deposits at 100 per account and 5,000 per pool.
+- **Confidential, not anonymous.** Senders, recipients, deposits and withdrawals are public by design.
+- **The operator** can mark accounts verified or frozen, pause hidden payments, change limits and propose a new rulebook behind a timelock. It cannot move funds or read amounts. Withdrawals are never blocked by a pause.
+- **The auditor** can read every amount and memo. The auditor key cannot be rotated, so old payments stay readable.
+- **TapeOut itself is unaudited** and its factory is still upgradeable. Shroud pins the rulebook's netlist hash and refuses to act if it changes.
+- **Rulebook chips** must be NAND-only with 8 inputs and 1 output, up to 128 gates. REF and LATCH records are not supported.
+- **Key derivation** uses a wallet signature, so smart-contract wallets cannot open an account yet.
+- **Proving** has been measured on desktop Chrome. Phones have not been tested.
 
 ## Licence
 
-MIT
+MIT. The generated verifier contracts in `contracts/src/verifiers/` are Apache-2.0 (Aztec). The Archivo typeface is under the SIL Open Font License.

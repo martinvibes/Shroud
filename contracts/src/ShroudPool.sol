@@ -151,6 +151,7 @@ contract ShroudPool {
     error AlreadyRegistered();
     error BadKey();
     error BadField();
+    error BadLimits();
     error ZeroAmount();
     error OverAccountCap();
     error OverPoolCap();
@@ -465,6 +466,8 @@ contract ShroudPool {
     // --------------------------------------------------------------- internal
 
     function _setLimits(uint64 t1_, uint64 t2_, uint64 dailyLimit_) internal {
+        // The rulebook assumes a payment over the second threshold is also over the first.
+        if (t2_ < t1_) revert BadLimits();
         t1 = t1_;
         t2 = t2_;
         dailyLimit = dailyLimit_;

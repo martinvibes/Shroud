@@ -13,6 +13,9 @@ import { Stamp } from '../ui.tsx';
 
 const N = PINS.length;
 
+/** Over the second limit (bit 1) without being over the first (bit 0) cannot happen. */
+const never = (v: number) => (v & 2) !== 0 && (v & 1) === 0;
+
 /** Every signal's value: constants, inputs, then one per gate. */
 function signals(gates: Gate[], bits: number[]): number[] {
   const s = [0, 1, ...bits];
@@ -121,6 +124,7 @@ export function Rulebook() {
   const verdict = table[index];
   const why = reasons(factsFromBits(bits));
   const allowed = table.filter(Boolean).length;
+  const possibleAllowed = table.filter((ok, v) => ok && !never(v)).length;
   const flip = (i: number) => {
     setChain(undefined);
     setBits((b) => b.map((v, k) => (k === i ? 1 - v : v)));
@@ -158,6 +162,19 @@ export function Rulebook() {
       </div>
 
       <div className="stack-lg">
+        <ol className="plain-rules">
+          <li>
+            A payment of {money(pool.t1)} {symbol} or less moves freely.
+          </li>
+          <li>Above that, the sender must be verified and must attach a memo that only the auditor can read.</li>
+          <li>
+            Above {money(pool.t2)} {symbol}, the recipient must be verified too.
+          </li>
+          <li>
+            Nobody can send more than {money(pool.dailyLimit)} {symbol} in one day.
+          </li>
+          <li>Nothing moves from a frozen account, or while the pool is paused. Withdrawals are never paused.</li>
+        </ol>
         <div className="chip-board">
           <Chip gates={pool.ruleGates} bits={bits} />
         </div>
@@ -215,9 +232,9 @@ export function Rulebook() {
                   {table.map((ok, v) => (
                     <button
                       key={v}
-                      className={ok ? 'allow' : ''}
+                      className={never(v) ? 'never' : ok ? 'allow' : ''}
                       aria-current={v === index}
-                      aria-label={'Case ' + (v + 1) + ': ' + (ok ? 'allowed' : 'refused')}
+                      aria-label={'Case ' + (v + 1) + ': ' + (never(v) ? 'cannot occur' : ok ? 'allowed' : 'refused')}
                       onClick={() => {
                         setChain(undefined);
                         setBits(unpackBits(BigInt(v), N));
@@ -225,7 +242,10 @@ export function Rulebook() {
                     />
                   ))}
                 </div>
-                <p className="small muted">Each square is one combination of the eight facts. Green is allowed. Press a square to load it above.</p>
+                <p className="small muted">
+                  Each square is one combination of the eight facts. Green is allowed. Striped squares cannot occur, because an amount over the second limit is always over the first. That leaves {possibleAllowed} allowed
+                  and {192 - possibleAllowed} refused. Press a square to load it.
+                </p>
               </div>
             </section>
 

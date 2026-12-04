@@ -277,6 +277,12 @@ contract ShroudPoolTest is Test {
         vm.stopPrank();
     }
 
+    function test_secondThresholdCannotBeBelowTheFirst() public {
+        vm.prank(operator);
+        vm.expectRevert(ShroudPool.BadLimits.selector);
+        pool.setLimits(10e6, 5e6, 50e6);
+    }
+
     // -------------------------------------------------------------- rulebook
 
     function test_rulebookIsPinnedByHash() public view {

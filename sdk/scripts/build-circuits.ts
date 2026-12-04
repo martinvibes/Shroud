@@ -45,6 +45,10 @@ for (const name of names) {
   const compiled = await compile(fm, path.join(circuitsDir, name), () => {}, () => {});
   const program = compiled.program as unknown as CompiledCircuit;
   fs.writeFileSync(path.join(targetDir, `${name}.json`), JSON.stringify(program));
+  // The app proves in the browser, so it ships the compiled circuit too.
+  const appCircuits = path.join(root, 'app/public/circuits');
+  fs.mkdirSync(appCircuits, { recursive: true });
+  fs.writeFileSync(path.join(appCircuits, `${name}.json`), JSON.stringify(program));
   const { base, specific } = splitVerifier(await solidityVerifier(program), CIRCUITS[name]);
   fs.writeFileSync(path.join(verifierDir, 'HonkBase.sol'), base);
   fs.writeFileSync(path.join(verifierDir, `${CIRCUITS[name]}.sol`), specific);

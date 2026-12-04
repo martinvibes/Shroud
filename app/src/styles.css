@@ -414,8 +414,15 @@ button.cover:hover {
     opacity: 0.4;
   }
 }
+/* Cool means sealed, warm means shown: an amount you have uncovered sits on the highlighter. */
 .peek {
   animation: settle 260ms var(--ease);
+}
+.peek .money {
+  background: linear-gradient(transparent 10%, var(--marker) 10%, var(--marker) 90%, transparent 90%);
+  padding: 0 0.18em;
+  margin: 0 -0.18em;
+  border-radius: 2px;
 }
 @keyframes settle {
   from {
@@ -707,7 +714,14 @@ button.cover:hover {
   padding: 48px 0 64px;
 }
 .hero h1 {
-  max-width: 11em;
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+}
+.hero h1 span {
+  display: block;
+}
+.hero h1 span + span {
+  margin-top: 0.18em;
+  color: var(--tint);
 }
 .hero .lede {
   margin-top: 22px;
@@ -824,6 +838,17 @@ button.cover:hover {
 }
 .map button.allow {
   background: var(--allow);
+}
+/* A case that cannot occur: over the second limit without being over the first. */
+.map button.never {
+  background: repeating-linear-gradient(135deg, var(--rule) 0 2px, transparent 2px 5px);
+}
+.plain-rules {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+  max-width: 44em;
 }
 .map button[aria-current='true'] {
   outline: 2px solid var(--ink);
