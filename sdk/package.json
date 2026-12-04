@@ -1,0 +1,21 @@
+{
+  "name": "@shroud/sdk",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:circuits": "node scripts/build-circuits.ts",
+    "test": "node --test test/*.test.ts",
+    "gate1": "node scripts/gate1.ts"
+  },
+  "dependencies": {
+    "@aztec/bb.js": "5.3.0",
+    "@noir-lang/noir_js": "1.0.0",
+    "@noir-lang/noir_wasm": "1.0.0",
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,0 +1,6 @@
+[package]
+name = "shroud_lib"
+type = "lib"
+authors = ["martinvibes"]
+
+[dependencies]

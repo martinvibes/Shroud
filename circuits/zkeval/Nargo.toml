@@ -1,0 +1,7 @@
+[package]
+name = "zkeval"
+type = "bin"
+authors = ["martinvibes"]
+
+[dependencies]
+shroud_lib = { path = "../lib" }
