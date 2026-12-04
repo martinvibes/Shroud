@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { EXPLORER } from '../lib/deployment.ts';
 import { money, shortAddress, when } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
-import { Envelope, Money, Steps } from '../ui.tsx';
+import { Arrow, Envelope, Money, Steps } from '../ui.tsx';
 
 /** Shown after connecting, before the wallet has signed the key message. */
 export function Unlock() {
   const { unlock, busy, wallet, error } = useStore();
   return (
-    <div className="page-head narrow">
-      <h1 style={{ fontSize: 'var(--step-4)' }}>Unlock your Shroud account</h1>
+    <div className="page-head narrow gate">
+      <span className="kicker">One signature</span>
+      <h1>
+        Unlock your <em className="serif">account.</em>
+      </h1>
       <p className="lede">
         Your wallet signs one message. That signature is the key to your hidden balance. It is free, it sends no transaction, and it never leaves this page.
       </p>
@@ -20,6 +23,7 @@ export function Unlock() {
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={unlock} disabled={busy}>
           {busy ? 'Waiting for your wallet' : 'Sign to unlock'}
+          {busy ? null : <Arrow />}
         </button>
         <span className="small muted addr">{wallet ? shortAddress(wallet.address) : ''}</span>
       </div>
@@ -32,14 +36,18 @@ export function Unlock() {
 export function OpenAccount() {
   const { register, busy, error, symbol } = useStore();
   return (
-    <div className="page-head narrow">
-      <h1 style={{ fontSize: 'var(--step-4)' }}>Open your account</h1>
+    <div className="page-head narrow gate">
+      <span className="kicker">One transaction</span>
+      <h1>
+        Open your <em className="serif">account.</em>
+      </h1>
       <p className="lede">
         This publishes your encryption key on X Layer so people can pay you in {symbol}. It is one small transaction and it reveals nothing about your balance.
       </p>
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={register} disabled={busy}>
           {busy ? 'Opening your account' : 'Open my account'}
+          {busy ? null : <Arrow />}
         </button>
       </div>
       {error ? <p className="hint bad">{error}</p> : null}
@@ -84,7 +92,7 @@ export function Home() {
   ].sort((a, b) => b.time - a.time);
 
   return (
-    <div className="stack-lg" style={{ paddingTop: 28 }}>
+    <div className="stack-lg">
       <div className="cols">
         <div className="stack">
           <Envelope from={<>Shroud account<br />{symbol} on X Layer</>} postmark={view.account.verified ? 'Verified' : undefined}>
@@ -99,7 +107,7 @@ export function Home() {
           </Envelope>
           <div className="row">
             <a className="btn" href="#/pay">
-              Pay someone
+              Pay someone <Arrow />
             </a>
             <a className="btn plain" href="#/move">
               Deposit

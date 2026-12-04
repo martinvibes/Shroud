@@ -1,5 +1,6 @@
 // Shared interface pieces.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Veil } from './components/Veil.tsx';
 import { money } from './lib/format.ts';
 import { discoverWallets, type WalletOption } from './lib/connect.ts';
 import { useStore, type Stage } from './lib/store.tsx';
@@ -10,7 +11,7 @@ const PEEK_MS = 8000;
 /**
  * An amount of money.
  *  - `value` undefined: nobody on this screen can read it, so it is always covered.
- *  - `covered`: readable, but shown under the security tint until pressed.
+ *  - `covered`: readable, but shown under the veil until pressed.
  *  - `marked`: shown with the auditor's highlighter.
  */
 export function Money({ value, unit, covered = false, marked = false }: { value?: bigint; unit?: string; covered?: boolean; marked?: boolean }) {
@@ -37,7 +38,7 @@ export function Money({ value, unit, covered = false, marked = false }: { value?
   };
   if (shown) {
     return (
-      <button type="button" className="peek" onClick={toggle} title="Cover again" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
+      <button type="button" className="peek" onClick={toggle} title="Cover again">
         {amount}
       </button>
     );
@@ -45,13 +46,23 @@ export function Money({ value, unit, covered = false, marked = false }: { value?
   return <button type="button" className="cover" onClick={toggle} aria-label="Covered amount. Press to show it for a few seconds." title="Show" />;
 }
 
+/** A note: who it is for is printed on it, and the amount sits under the veil. */
 export function Envelope({ from, postmark, children }: { from: ReactNode; postmark?: ReactNode; children: ReactNode }) {
   return (
     <div className="envelope">
+      <Veil />
       <div className="from">{from}</div>
       {postmark ? <div className="postmark">{postmark}</div> : null}
       <div className="window">{children}</div>
     </div>
+  );
+}
+
+export function Arrow({ down = false }: { down?: boolean }) {
+  return (
+    <svg className="arrow" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={down ? { rotate: '90deg' } : undefined}>
+      <path d="M2.5 8h10.5M9 3.5 13.5 8 9 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -93,6 +104,53 @@ export function Steps({ stage, labels }: { stage: Stage; labels: Partial<Record<
         );
       })}
     </ol>
+  );
+}
+
+export function Wordmark() {
+  return (
+    <a className="wordmark" href="#/" aria-label="Shroud, home">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M3 10q6.5-5 13 0t13 0M3 22q6.5-5 13 0t13 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M3 16q6.5-5 13 0t13 0" stroke="var(--ember)" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+      shroud
+    </a>
+  );
+}
+
+const ICONS: Record<string, ReactNode> = {
+  account: <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM7.5 10.5q2.25-1.8 4.5 0t4.5 0M7.5 14q2.25-1.8 4.5 0t4.5 0" />,
+  pay: <path d="M6 18 18 6M9 6h9v9" />,
+  move: <path d="M8 4v15m0 0-3.5-3.5M8 19l3.5-3.5M16 20V5m0 0-3.5 3.5M16 5l3.5 3.5" />,
+  rulebook: <path d="M8 8h8v8H8zM10 4v4m4-4v4m-4 8v4m4-4v4M4 10h4m-4 4h4m8-4h4m-4 4h4" />,
+  auditor: <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5z" />,
+};
+
+const PLACES = [
+  { href: '#/', path: '/', label: 'Account', icon: 'account' },
+  { href: '#/pay', path: '/pay', label: 'Pay', icon: 'pay' },
+  { href: '#/move', path: '/move', label: 'Move', icon: 'move' },
+  { href: '#/rulebook', path: '/rulebook', label: 'Rulebook', icon: 'rulebook' },
+  { href: '#/auditor', path: '/auditor', label: 'Auditor', icon: 'auditor' },
+];
+
+/** Every place in the app, on a bar that floats at the bottom of the screen. */
+export function Dock({ path }: { path: string }) {
+  return (
+    <nav className="dock" aria-label="Sections">
+      {PLACES.map((p, i) => (
+        <span key={p.href} style={{ display: 'contents' }}>
+          {i === 3 ? <i className="sep" aria-hidden="true" /> : null}
+          <a href={p.href} aria-current={path === p.path || path.startsWith(p.path + '/') ? 'page' : undefined} title={p.label}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {ICONS[p.icon]}
+            </svg>
+            <span>{p.label}</span>
+          </a>
+        </span>
+      ))}
+    </nav>
   );
 }
 
@@ -147,10 +205,7 @@ export function useRoute(): string {
   const read = () => window.location.hash.replace(/^#/, '') || '/';
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => {
-      setRoute(read());
-      window.scrollTo(0, 0);
-    };
+    const on = () => setRoute(read());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);

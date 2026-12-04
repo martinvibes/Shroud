@@ -75,7 +75,10 @@ export function Auditor({ onConnect }: { onConnect: () => void }) {
   return (
     <>
       <div className="page-head">
-        <h1 style={{ fontSize: 'var(--step-4)' }}>Auditor view</h1>
+        <span className="kicker">One key reads everything</span>
+        <h1>
+          The auditor's <em className="serif">view.</em>
+        </h1>
         <p className="lede">
           Every hidden payment in this pool is listed here for anyone. The amounts stay covered unless you hold the auditor key, which belongs to the wallet that created the pool.
         </p>

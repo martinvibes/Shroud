@@ -167,7 +167,11 @@ export function PayRun() {
     const sum = sent.lines.reduce((a, l) => a + l.amount, 0n);
     return (
       <div className="page-head narrow">
-        <h1 style={{ fontSize: 'var(--step-4)' }}>Sent</h1>
+        <span className="kicker">
+          <span className="dot" />
+          Sealed and recorded
+        </span>
+        <h1>Sent</h1>
         <p className="lede">
           You paid {people(sent.lines.length).replace('payment', 'account')} <Money value={sum} unit={symbol} /> in total, with one proof and one transaction. The chain shows who you paid. Every amount is covered.
         </p>
@@ -219,7 +223,9 @@ export function PayRun() {
     <>
       <div className="page-head">
         <PayModes current="run" />
-        <h1 style={{ fontSize: 'var(--step-4)' }}>Pay several people</h1>
+        <h1>
+          Pay <em className="serif">several people.</em>
+        </h1>
         <p className="lede">
           Up to {RUN_SIZE} payments, one proof, one transaction. Each person sees only their own amount. The auditor can see them all. Nobody else sees any.
         </p>

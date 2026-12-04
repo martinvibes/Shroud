@@ -88,7 +88,7 @@ Each verifier contract is 18.4 KB and the pool is 15.6 KB. `node scripts/circuit
 | `circuits/` | Noir: Poseidon2, Grumpkin encryption, the TAP-02 interpreter, the `zkeval`, `action` and `payroll` circuits |
 | `contracts/` | Solidity: `ShroudPool`, `ZkEval`, TapeOut bindings, generated UltraHonk verifiers, tests |
 | `sdk/` | TypeScript: TAP-02 tools and circuit builder, rulebook, keys, proving, wallet, deploy and DeWEB publishing scripts |
-| `app/` | The web app (React, no wallet library, proves in the browser) |
+| `app/` | The web app (React, no wallet library, proves in the browser). Its front page is one scroll-driven scene drawn on a 2D canvas: the amount is woven into a field of lines, and the lines lift over it until it cannot be read. |
 
 ## Run it
 
@@ -166,4 +166,4 @@ It has not been published to mainnet yet.
 
 ## Licence
 
-MIT. The generated verifier contracts in `contracts/src/verifiers/` are Apache-2.0 (Aztec). The Archivo typeface is under the SIL Open Font License.
+MIT. The generated verifier contracts in `contracts/src/verifiers/` are Apache-2.0 (Aztec). The Geist, Geist Mono and Instrument Serif typefaces are under the SIL Open Font License.

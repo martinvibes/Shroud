@@ -87,7 +87,11 @@ export function Pay() {
   if (receipt) {
     return (
       <div className="page-head narrow">
-        <h1 style={{ fontSize: 'var(--step-4)' }}>Sent</h1>
+        <span className="kicker">
+          <span className="dot" />
+          Sealed and recorded
+        </span>
+        <h1>Sent</h1>
         <p className="lede">
           You paid {shortAddress(receipt.to)} <Money value={receipt.amount} unit={symbol} />. The chain shows that you paid them. The amount is covered.
         </p>
@@ -121,7 +125,9 @@ export function Pay() {
     <>
       <div className="page-head">
         <PayModes current="one" />
-        <h1 style={{ fontSize: 'var(--step-4)' }}>Pay someone</h1>
+        <h1>
+          Pay <em className="serif">someone.</em>
+        </h1>
         <p className="lede">They will see the amount. The auditor can see it. Nobody else can.</p>
       </div>
       <div className="cols even">

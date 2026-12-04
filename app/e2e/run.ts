@@ -68,6 +68,11 @@ const open = async (key?: string, viewport = { width: 1280, height: 900 }) => {
   return page;
 };
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
+/** What is on screen now, for pages whose scenes are driven by scrolling. */
+const view = async (page: Page, name: string) => {
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(shots, name + '.png') });
+};
 const step = (s: string) => console.log('- ' + s);
 
 async function openAccount(page: Page) {
@@ -86,9 +91,11 @@ step('landing page');
 const visitor = await open();
 await visitor.getByRole('heading', { level: 1 }).waitFor();
 await visitor.getByText('On chain right now').waitFor({ timeout: 60_000 });
-await shot(visitor, '01-landing');
+await view(visitor, '01-landing');
+await visitor.mouse.wheel(0, 1150);
+await view(visitor, '01-landing-covered');
 await visitor.getByRole('button', { name: 'The auditor' }).click();
-await shot(visitor, '02-landing-auditor');
+await view(visitor, '02-landing-auditor');
 
 step('Bob and Carol open accounts');
 const b = await open(bobKey);

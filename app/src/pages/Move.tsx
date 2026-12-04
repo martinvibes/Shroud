@@ -54,7 +54,8 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
   return (
     <>
       <div className="page-head">
-        <h1 style={{ fontSize: 'var(--step-4)' }}>{mode === 'deposit' ? 'Deposit' : 'Withdraw'}</h1>
+        <span className="kicker">In and out are public</span>
+        <h1>{mode === 'deposit' ? 'Deposit' : 'Withdraw'}</h1>
         <p className="lede">
           {mode === 'deposit'
             ? 'Money entering Shroud is public: the chain shows how much you put in. What you do with it afterwards is covered.'
