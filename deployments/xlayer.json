@@ -1,0 +1,30 @@
+{
+  "chainId": 196,
+  "block": 77883103,
+  "operator": "0xb6e0fc55dd3eE5572799449DDB396a045B239A18",
+  "verifier": "0x692c43b3379535682348df2b3b7b9ad7c0bc7264",
+  "payrollVerifier": "0x14baaceb9d0f9d7f0df882daaa5be844c1569602",
+  "rule": {
+    "processor": "0x60918C204F3c94630D3D793738Fc36293c8405D6",
+    "id": 1024,
+    "gates": 15
+  },
+  "pools": [
+    {
+      "symbol": "USDT0",
+      "token": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "address": "0xaadea0db023b5d691260243a6e3747addf10ba53"
+    },
+    {
+      "symbol": "USDG",
+      "token": "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8",
+      "address": "0xed89d7e420d4145759e99e369774db34f68af244"
+    },
+    {
+      "symbol": "tUSD",
+      "token": "0x2d2aa5058d09e2ba4e0c29ed197a402774cec354",
+      "address": "0x18ad8ab1f1427d6816162cba45c1d0a747b3e0bd",
+      "test": true
+    }
+  ]
+}
