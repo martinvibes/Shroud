@@ -40,6 +40,7 @@ const circuitId = BigInt(process.env.SITE_CIRCUIT ?? deployment.rule.id);
 // Files in the build that a DeWEB page never asks for.
 const SKIP: { test: RegExp; why: string }[] = [
   { test: /^assets\/barretenberg-threads-.*\.js$/, why: 'the multi-threaded prover, which needs cross-origin isolation that DeWEB pages do not have' },
+  { test: /^vercel\.json$/, why: 'settings for the ordinary web host' },
 ];
 
 if (has('--build')) {

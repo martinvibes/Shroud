@@ -4,6 +4,8 @@
 //   node scripts/live-check.ts --broadcast   run it
 //
 //   --pool USDT0   which pool; the default is the practice pool, whose test dollars are free
+//   --deposit 1    deposit this much instead of 12, for a wallet that holds only a little. The
+//                  payments shrink to fit, and the refused payment is left out if it cannot fit.
 //   --local        the local fork set up by dev-fork.ts
 //
 // The operator's wallet deposits and pays a second wallet, which collects and withdraws. Then the
@@ -29,10 +31,15 @@ import { broadcast, fail, open, option, root } from './signer.ts';
 const USD = 1_000_000n;
 const cents = (n: number) => BigInt(Math.round(n * 100)) * (USD / 100n);
 const show = (v: bigint) => (Number(v) / 1e6).toFixed(2);
-const DEPOSIT = cents(12);
-const FIRST = cents(1.25);
-const WITHDRAW = cents(0.5);
-const RUN = [cents(0.25), cents(0.3)];
+const FULL = cents(12);
+const asked = option('--deposit') === undefined ? undefined : Number(option('--deposit'));
+if (asked !== undefined && !(asked >= 0.2)) fail('--deposit takes an amount of 0.2 or more, like 1.');
+const DEPOSIT = asked === undefined ? FULL : cents(asked);
+// A deposit under the usual 12 is shared out in the same order: a quarter, a tenth, and two small ones.
+const small = DEPOSIT < FULL;
+const FIRST = small ? DEPOSIT / 4n : cents(1.25);
+const WITHDRAW = small ? DEPOSIT / 10n : cents(0.5);
+const RUN = small ? [DEPOSIT / 20n, (DEPOSIT * 3n) / 50n] : [cents(0.25), cents(0.3)];
 const MEMO = 0x5a1a47n;
 
 const token = parseAbi([
@@ -61,7 +68,8 @@ const addr = (c: Clients) => c.wallet.account!.address;
 const isOperator = pool.operator.toLowerCase() === addr(first).toLowerCase();
 // The bigger payment has to be over the first threshold and inside the daily limit to mean anything.
 const BIG = pool.t1 + USD;
-const canTestRule = isOperator && BIG <= pool.t2 && BIG + FIRST + RUN[0] + RUN[1] <= pool.dailyLimit;
+const fits = BIG + FIRST + RUN[0] + RUN[1] <= DEPOSIT;
+const canTestRule = isOperator && fits && BIG <= pool.t2 && BIG + FIRST + RUN[0] + RUN[1] <= pool.dailyLimit;
 
 const balanceOf = (a: Address) => publicClient.readContract({ address: pool.token, abi: token, functionName: 'balanceOf', args: [a] });
 const [okb, held] = await Promise.all([publicClient.getBalance({ address: addr(first) }), balanceOf(addr(first))]);
@@ -70,6 +78,7 @@ console.log('chain:   ' + (await publicClient.getChainId()) + ', block ' + (awai
 console.log('payer:   ' + addr(first) + '  (' + formatEther(okb) + ' OKB, ' + show(held) + ' ' + symbol + ')' + (isOperator ? ', the operator' : ''));
 console.log('second:  ' + addr(second));
 console.log('plan:    deposit ' + show(DEPOSIT) + ', pay ' + show(FIRST) + ' hidden, collect and withdraw ' + show(WITHDRAW) + (canTestRule ? ', a refused and then an allowed payment of ' + show(BIG) : '') + ', a pay run of ' + RUN.length + ', and an audit');
+if (isOperator && !fits) console.log('         the refused payment of ' + show(BIG) + ' is left out: it does not fit in a deposit of ' + show(DEPOSIT));
 if (!broadcast) {
   console.log('\nNothing was sent. Run again with --broadcast.');
   process.exit(0);
