@@ -8,7 +8,7 @@ import { publicClient } from '../lib/connect.ts';
 import { EXPLORER } from '../lib/deployment.ts';
 import { MEMO_BYTES, isAddress, memoLength, memoToField, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
-import { Money, PayModes, Stamp, Steps } from '../ui.tsx';
+import { Money, PayModes, Problem, Stamp, Steps } from '../ui.tsx';
 
 type Row = { id: number; to: string; amount: string };
 
@@ -318,7 +318,7 @@ export function PayRun() {
                 {lines.length > 0 ? 'Seal and send ' + people(lines.length) : 'Seal and send'}
               </button>
             )}
-            {problem ? <p className="hint bad">{problem}</p> : null}
+            <Problem text={problem} />
           </div>
         </form>
 

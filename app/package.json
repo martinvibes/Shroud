@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node ../sdk/scripts/fetch-crs.ts && vite",
+    "dev:fork": "node ../sdk/scripts/fetch-crs.ts && VITE_DEPLOYMENT=local vite",
     "build": "node ../sdk/scripts/fetch-crs.ts && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:e2e": "node e2e/run.ts"

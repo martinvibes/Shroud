@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Address } from 'viem';
 import { isAddress, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
-import { Steps } from '../ui.tsx';
+import { Problem, Steps, Token, Weave } from '../ui.tsx';
 
 export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
   const { view, pool, symbol, walletBalance, deposit, act, say, busy, practice, practiceIndex, choosePool, mintTest } = useStore();
@@ -78,7 +78,10 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
           <label htmlFor="amount">Amount</label>
           <div className="amount-wrap">
             <input id="amount" className="input amount" inputMode="decimal" placeholder="0.00" value={amountText} onChange={(e) => setAmountText(e.target.value)} autoComplete="off" />
-            <span className="unit">{symbol}</span>
+            <span className="unit">
+              <Token symbol={symbol} />
+              {symbol}
+            </span>
           </div>
           <span className="hint num">
             {mode === 'deposit'
@@ -92,6 +95,7 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
             <button type="button" className="textlink" onClick={() => void mintTest()} disabled={busy} data-testid="mint">
               Get 100 {symbol}
             </button>
+            {busy ? <Weave size="sm" /> : null}
           </p>
         ) : null}
         {mode === 'deposit' && !practice && practiceIndex !== undefined && walletBalance === 0n ? (
@@ -124,7 +128,7 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
             {mode === 'deposit' ? 'Deposit' : 'Withdraw'}
           </button>
         )}
-        {problem ? <p className="hint bad">{problem}</p> : null}
+        <Problem text={problem} />
       </form>
     </>
   );

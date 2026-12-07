@@ -33,10 +33,13 @@ const RPC = process.env.XLAYER_RPC ?? 'https://rpc.xlayer.tech';
 const transport = http(RPC, { retryCount: 8, retryDelay: 1500 });
 const publicClient = createPublicClient({ chain: xlayer, transport }) as PublicClient;
 const operator = privateKeyToAccount(operatorKey);
-const walkerKey = generatePrivateKey();
+// The walker's key is kept, so that what is left in the wallet is not lost. WALKER=keep walks
+// again with the same wallet, for a run that stopped before it opened its account.
+const walkFile = path.join(root, 'deployments/walk.key');
+const keep = process.env.WALKER === 'keep' && fs.existsSync(walkFile);
+const walkerKey = keep ? (fs.readFileSync(walkFile, 'utf8').trim() as Hex) : generatePrivateKey();
 const walker = privateKeyToAccount(walkerKey);
-// Kept so that what is left in the wallet is not lost.
-fs.writeFileSync(path.join(root, 'deployments/walk.key'), walkerKey + '\n', { mode: 0o600 });
+fs.writeFileSync(walkFile, walkerKey + '\n', { mode: 0o600 });
 const second = privateKeyToAccount(fs.readFileSync(path.join(root, 'deployments/check.key'), 'utf8').trim() as Hex).address;
 
 const step = (s: string) => console.log('- ' + s);
@@ -106,9 +109,11 @@ console.log('walker:   ' + walker.address);
 const before = await publicClient.getBalance({ address: operator.address });
 
 try {
-  step('The operator sends the walker gas');
-  const funding = await createWalletClient({ chain: xlayer, transport, account: operator }).sendTransaction({ to: walker.address, value: parseEther('0.0006') });
-  await publicClient.waitForTransactionReceipt({ hash: funding });
+  if ((await publicClient.getBalance({ address: walker.address })) < parseEther('0.0004')) {
+    step('The operator sends the walker gas');
+    const funding = await createWalletClient({ chain: xlayer, transport, account: operator }).sendTransaction({ to: walker.address, value: parseEther('0.0006') });
+    await publicClient.waitForTransactionReceipt({ hash: funding });
+  }
 
   step('The walker connects, switches to the practice pool and opens an account');
   const w = await withWallet(walkerKey);

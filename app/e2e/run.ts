@@ -1,8 +1,10 @@
 // Drive the real app in a headless browser against a local fork of X Layer, and save screenshots.
 //
 //   anvil --fork-url https://rpc.xlayer.tech --port 8546 --chain-id 196      (terminal 1)
-//   pnpm --filter @shroud/app dev                                            (terminal 2)
+//   pnpm --filter @shroud/app dev:fork                                       (terminal 2)
 //   node e2e/run.ts                                                          (terminal 3)
+//
+// `dev:fork` points the app at the fork. Plain `dev` uses mainnet now that Shroud is deployed there.
 //
 // Two other ways to run it, each with APP_URL set to where the app is then served:
 //   APP_DIST=<folder>   the production build, on any static file server serving that folder
@@ -214,6 +216,17 @@ await phone.getByLabel(/Payment 1, pay to|New payment, pay to/).first().fill(bob
 await phone.getByLabel(/Payment 1, amount/).fill('2.5');
 await phone.getByText('This payment passes.').waitFor({ timeout: 30_000 });
 await shot(phone, '18-phone-run');
+
+step('disconnecting asks first, and the address is covered as you reach for the button');
+await a.getByTestId('wallet').click();
+await a.getByRole('dialog').getByRole('button', { name: 'Stay connected' }).click();
+await a.getByRole('dialog').waitFor({ state: 'detached' });
+await a.getByTestId('wallet').click();
+await a.getByTestId('disconnect').hover();
+await a.waitForTimeout(900);
+await a.screenshot({ path: path.join(shots, '19-disconnect.png') });
+await a.getByTestId('disconnect').click();
+await a.getByRole('button', { name: 'Connect', exact: true }).waitFor();
 
 await browser.close();
 if (process.env.APP_DEWEB) {

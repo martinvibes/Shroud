@@ -10,7 +10,12 @@ import { Move } from './pages/Move.tsx';
 import { Pay } from './pages/Pay.tsx';
 import { PayRun } from './pages/PayRun.tsx';
 import { Rulebook } from './pages/Rulebook.tsx';
-import { ConnectDialog, Dock, Wordmark, useRoute } from './ui.tsx';
+import { Backdrop, type BackdropLook } from './components/Backdrop.tsx';
+import { ConnectDialog, Dock, Problem, ToastView, Token, WalletDialog, Wordmark, useRoute } from './ui.tsx';
+
+/** What sits behind the account pages. While developing, `?bg=veil`, `?bg=circuit` or `?bg=cloth` tries another. */
+const LOOK: BackdropLook = 'veil';
+const look: BackdropLook = (import.meta.env.DEV && (new URLSearchParams(window.location.search).get('bg') as BackdropLook | null)) || LOOK;
 
 /** Pages that belong to an unlocked, registered account. Without a wallet they show the front page. */
 const ACCOUNT_PAGES = ['/', '/pay', '/pay/run', '/move'];
@@ -39,9 +44,10 @@ function useOverLight(): boolean {
 }
 
 export function App() {
-  const { wallet, unlocked, view, disconnect, toast, error, poolIndex, choosePool } = useStore();
+  const { wallet, unlocked, view, dismiss, toast, error, poolIndex, choosePool } = useStore();
   const route = useRoute();
   const [connecting, setConnecting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const path = route.split('?')[0];
   const openConnect = () => setConnecting(true);
   const front = Boolean(deployment) && !wallet && ACCOUNT_PAGES.includes(path);
@@ -68,6 +74,8 @@ export function App() {
   else if (path === '/pay/run') page = <PayRun />;
   else if (path === '/move') page = <Move start={route.includes('withdraw') ? 'withdraw' : 'deposit'} key={route} />;
   else page = <Home />;
+  // The two screens before an account is open say what went wrong themselves, under their button.
+  const gate = path !== '/rulebook' && path !== '/auditor' && (!unlocked || Boolean(view && !view.account.registered));
 
   return (
     <>
@@ -78,6 +86,7 @@ export function App() {
             <div className="seg" role="group" aria-label="Stablecoin">
               {deployment.pools.map((p, i) => (
                 <button key={p.address} aria-pressed={i === poolIndex} onClick={() => choosePool(i)} title={p.test ? 'Test dollars, no value. Free to mint, for trying Shroud.' : undefined}>
+                  <Token symbol={p.symbol} />
                   {p.symbol}
                 </button>
               ))}
@@ -100,7 +109,7 @@ export function App() {
             </span>
           ) : null}
           {wallet ? (
-            <button className="pill addr" onClick={disconnect} title="Disconnect">
+            <button className="pill addr" onClick={() => setLeaving(true)} title="Wallet" data-testid="wallet">
               <span className="dot" />
               {shortAddress(wallet.address)}
             </button>
@@ -116,12 +125,9 @@ export function App() {
         <Landing onConnect={openConnect} />
       ) : (
         <div className="frame">
+          <Backdrop look={look} />
           <main className="page" key={path + (unlocked ? '1' : '0')}>
-            {error && wallet ? (
-              <p className="note refuse" role="alert" style={{ marginBottom: 20 }}>
-                {error}
-              </p>
-            ) : null}
+            {wallet && !gate ? <Problem text={error} onClose={dismiss} /> : null}
             {page}
           </main>
         </div>
@@ -129,11 +135,8 @@ export function App() {
 
       {wallet ? <Dock path={path} /> : null}
       {connecting ? <ConnectDialog onClose={() => setConnecting(false)} /> : null}
-      {toast ? (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      ) : null}
+      {leaving ? <WalletDialog onClose={() => setLeaving(false)} /> : null}
+      {toast ? <ToastView toast={toast} key={toast.id} /> : null}
     </>
   );
 }

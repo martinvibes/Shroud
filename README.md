@@ -138,7 +138,7 @@ To use the app against the fork:
 
 ```sh
 cd sdk && node scripts/dev-fork.ts 0xYourWalletAddress     # sets up a pool and funds your address with test dollars
-cd ../app && pnpm dev                                      # http://localhost:5199
+cd ../app && pnpm dev:fork                                 # http://localhost:5199, pointed at the fork
 ```
 
 Point your wallet's X Layer network at `http://127.0.0.1:8546` while testing on the fork.

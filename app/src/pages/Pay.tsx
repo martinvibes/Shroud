@@ -8,7 +8,7 @@ import { publicClient } from '../lib/connect.ts';
 import { EXPLORER } from '../lib/deployment.ts';
 import { MEMO_BYTES, isAddress, memoLength, memoToField, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Receipt, type Stage } from '../lib/store.tsx';
-import { Money, PayModes, Stamp, Steps } from '../ui.tsx';
+import { Money, PayModes, Problem, Stamp, Steps, Token } from '../ui.tsx';
 
 export function Pay() {
   const { view, pool, symbol, act } = useStore();
@@ -147,7 +147,10 @@ export function Pay() {
             <label htmlFor="amount">Amount</label>
             <div className="amount-wrap">
               <input id="amount" className="input amount" inputMode="decimal" placeholder="0.00" value={amountText} onChange={(e) => setAmountText(e.target.value)} autoComplete="off" />
-              <span className="unit">{symbol}</span>
+              <span className="unit">
+                <Token symbol={symbol} />
+                {symbol}
+              </span>
             </div>
             <span className="hint num">
               Available: {money(available)} {symbol}
@@ -166,7 +169,7 @@ export function Pay() {
               Seal and send
             </button>
           )}
-          {problem ? <p className="hint bad">{problem}</p> : null}
+          <Problem text={problem} />
         </form>
 
         <aside className="stack">

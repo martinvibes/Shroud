@@ -8,8 +8,9 @@ import { toHex32 } from '@sdk/field.ts';
 import type { CompiledCircuit } from '@sdk/prover.ts';
 import { K } from '@sdk/shroud.ts';
 import { loadWallet, prepareAction, preparePayRun, readPool, type ActOptions, type PayRunLine, type PoolInfo, type WalletView } from '@sdk/wallet.ts';
-import { connectWallet, devWallet, publicClient, type Connected, type WalletOption } from './connect.ts';
+import { allowedAccounts, askPermission, connectWallet, devWallet, publicClient, releaseWallet, useXLayer, withAccount, type Connected, type WalletOption } from './connect.ts';
 import { deployment } from './deployment.ts';
+import { shortAddress } from './format.ts';
 
 const erc20 = parseAbi([
   'function balanceOf(address) view returns (uint256)',
@@ -25,6 +26,9 @@ const TEST_MINT = 100_000_000n;
 export type Stage = 'reading' | 'approving' | 'proving' | 'signing' | 'confirming' | 'done';
 
 export type Receipt = { hash: Hex; provingMs?: number };
+
+/** A short message that appears over the page and leaves by itself. */
+export type Toast = { id: number; kind: 'ok' | 'info' | 'bad'; text: string };
 
 type Store = {
   /** The pool the app is showing, with its rulebook. Undefined until loaded. */
@@ -46,8 +50,10 @@ type Store = {
   walletBalance?: bigint;
   busy: boolean;
   error?: string;
-  toast?: string;
-  say(message: string): void;
+  /** Clear the error on screen. */
+  dismiss(): void;
+  toast?: Toast;
+  say(message: string, kind?: Toast['kind']): void;
   connect(option: WalletOption): Promise<void>;
   disconnect(): void;
   unlock(): Promise<void>;
@@ -79,53 +85,85 @@ function collectable(view: WalletView): number {
   return Math.min(K, unreadable === -1 ? view.pending.length : unreadable);
 }
 
+/** The wallet's own error number, wherever the libraries in between have put it. */
+function codeOf(e: unknown): number | undefined {
+  for (let at = e as { code?: unknown; cause?: unknown } | undefined, depth = 0; at && depth < 4; at = at.cause as typeof at, depth++) {
+    if (typeof at.code === 'number') return at.code;
+  }
+  return undefined;
+}
+
 /** Turn anything thrown into one sentence a person can act on. */
 export function explain(e: unknown): string {
-  const any = e as { shortMessage?: string; message?: string; code?: number; details?: string };
-  if (any?.code === 4001 || /User rejected|denied/i.test(any?.message ?? '')) return 'You declined the request in your wallet.';
+  const any = e as { shortMessage?: string; message?: string; code?: number; details?: string; name?: string; cause?: { code?: number } };
+  const code = codeOf(e);
   const text = any?.shortMessage ?? any?.message ?? String(e);
-  if (/insufficient funds/i.test(text + (any?.details ?? ''))) return 'This wallet does not have enough OKB to pay for gas.';
+  const all = text + ' ' + (any?.details ?? '') + ' ' + (any?.name ?? '');
+  if (code === 4001 || /User rejected|denied|cancell?ed/i.test(any?.message ?? '')) return 'You declined the request in your wallet.';
+  if (code === 4100 || /not been authorized/i.test(all)) {
+    const said = any?.details && !/not been authorized/i.test(any.details) ? ' Your wallet said: "' + any.details.slice(0, 140) + '".' : '';
+    return 'Your wallet would not sign for this account. Disconnect here, then connect again and choose the account in the window your wallet opens.' + said;
+  }
+  if (code === -32002 || /already pending/i.test(all)) return 'Your wallet already has a request open. Open your wallet and answer it.';
+  if (code === 4900 || code === 4901 || /ChainMismatch|does not match the target chain|chain mismatch/i.test(all)) return 'Your wallet is not on X Layer. Switch its network to X Layer and try again.';
+  if (/insufficient funds/i.test(all)) return 'This wallet does not have enough OKB to pay for gas.';
+  if (/HttpRequestError|TimeoutError|Failed to fetch|fetch failed|timed out|took too long|NetworkError|status code 429|rate limit/i.test(all)) return 'X Layer did not answer. Check your connection and try again in a moment.';
   return text.split('\n')[0];
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [poolIndex, setPoolIndex] = useState(0);
-  const [pool, setPool] = useState<PoolInfo>();
+  const [loaded, setPool] = useState<PoolInfo>();
   const [wallet, setWallet] = useState<Connected | undefined>(() => devWallet());
   const [view, setView] = useState<WalletView>();
   const [walletBalance, setWalletBalance] = useState<bigint>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [toast, setToast] = useState<string>();
+  const [toast, setToast] = useState<Toast>();
   const secret = useRef<bigint | undefined>(undefined);
   const [unlocked, setUnlocked] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const entry = deployment?.pools[poolIndex];
+  // Reading a pool takes a moment, and the person may pick another one meanwhile. A pool is only
+  // ever used while it is the one selected, and an answer that arrives late is dropped.
+  const pool = loaded && entry && loaded.address.toLowerCase() === entry.address.toLowerCase() ? loaded : undefined;
+  const selected = useRef(entry?.address);
+  selected.current = entry?.address;
+  const who = useRef(wallet?.address);
+  who.current = wallet?.address;
 
-  const say = useCallback((message: string) => {
-    setToast(message);
+  const say = useCallback((message: string, kind: Toast['kind'] = 'ok') => {
+    setToast({ id: Date.now(), kind, text: message });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(undefined), 5200);
+    toastTimer.current = window.setTimeout(() => setToast(undefined), kind === 'bad' ? 9000 : 5200);
   }, []);
+  const dismiss = useCallback(() => setError(undefined), []);
 
   const loadPool = useCallback(async () => {
     if (!entry) return undefined;
     const p = await readPool(publicClient, entry.address);
+    if (selected.current !== entry.address) return undefined;
     setPool(p);
     return p;
   }, [entry]);
 
   const refresh = useCallback(async () => {
+    // A read that started for one pool or one account must not land on another. The key in memory
+    // is the connected account's, so a read for an account the wallet has left is dropped too.
+    const mine = (p: PoolInfo) => who.current === wallet?.address && selected.current?.toLowerCase() === p.address.toLowerCase();
     try {
       const p = await loadPool();
-      if (!p || !wallet) return;
-      const balance = publicClient.readContract({ address: p.token, abi: erc20, functionName: 'balanceOf', args: [wallet.address] });
-      if (secret.current !== undefined) setView(await loadWallet(publicClient, p, wallet.address, secret.current));
-      setWalletBalance(await balance);
-      setError(undefined);
+      if (!p || !wallet || !mine(p)) return;
+      const [fresh, held] = await Promise.all([
+        secret.current !== undefined ? loadWallet(publicClient, p, wallet.address, secret.current) : undefined,
+        publicClient.readContract({ address: p.token, abi: erc20, functionName: 'balanceOf', args: [wallet.address] }),
+      ]);
+      if (!mine(p)) return;
+      if (fresh) setView(fresh);
+      setWalletBalance(held);
     } catch (e) {
-      setError(explain(e));
+      if (who.current === wallet?.address) setError(explain(e));
     }
   }, [loadPool, wallet]);
 
@@ -151,21 +189,85 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
+    if (wallet) void releaseWallet(wallet);
     secret.current = undefined;
     setUnlocked(false);
     setView(undefined);
     setWallet(undefined);
-  }, []);
+    setError(undefined);
+  }, [wallet]);
+
+  /** Follow the wallet to another of its accounts. The key in memory belonged to the old one, so it goes. */
+  const adopt = useCallback(
+    (next: Connected) => {
+      secret.current = undefined;
+      setUnlocked(false);
+      setView(undefined);
+      setWallet(next);
+      setError(undefined);
+      say('Your wallet is on ' + shortAddress(next.address) + ' now, so Shroud switched to it.', 'info');
+    },
+    [say],
+  );
+
+  /** The wallet to sign with: the connected one, or the account the wallet has moved to since. */
+  const current = useCallback(async (): Promise<Connected> => {
+    if (!wallet) throw new Error('Connect a wallet first.');
+    const accounts = await allowedAccounts(wallet);
+    if (accounts.some((a) => a.toLowerCase() === wallet.address.toLowerCase())) return wallet;
+    if (!accounts.length) throw new Error('Your wallet is no longer connected to this site. Connect it again.');
+    const next = withAccount(wallet, accounts[0]);
+    adopt(next);
+    return next;
+  }, [wallet, adopt]);
+
+  /**
+   * Sign a message with the connected account. If the wallet says the site may not use the
+   * account, it is asked to open its connect window, and the signature is tried once more.
+   */
+  const sign = useCallback(
+    async (message: string): Promise<{ signer: Connected; signature: Hex }> => {
+      let signer = await current();
+      try {
+        return { signer, signature: await signer.client.signMessage({ account: signer.client.account!, message }) };
+      } catch (e) {
+        if (codeOf(e) !== 4100 || !signer.provider) throw e;
+        await askPermission(signer.provider);
+        signer = await current();
+        return { signer, signature: await signer.client.signMessage({ account: signer.client.account!, message }) };
+      }
+    },
+    [current],
+  );
+
+  // A wallet says when the person picks another account in it, or disconnects the site.
+  useEffect(() => {
+    const provider = wallet?.provider as unknown as { on?: (event: string, f: (a: Address[]) => void) => void; removeListener?: (event: string, f: (a: Address[]) => void) => void } | undefined;
+    if (!wallet || !provider?.on) return;
+    const onAccounts = (accounts: Address[]) => {
+      if (!accounts?.length) {
+        disconnect();
+        say('Your wallet disconnected from Shroud.', 'info');
+      } else if (!accounts.some((a) => a.toLowerCase() === wallet.address.toLowerCase())) {
+        adopt(withAccount(wallet, accounts[0]));
+      }
+    };
+    provider.on('accountsChanged', onAccounts);
+    return () => provider.removeListener?.('accountsChanged', onAccounts);
+  }, [wallet, disconnect, adopt, say]);
 
   const unlock = useCallback(async () => {
     if (!wallet) return;
     setBusy(true);
     try {
-      const signature = await wallet.client.signMessage({ account: wallet.client.account!, message: KEY_MESSAGE });
+      const { signer, signature } = await sign(KEY_MESSAGE);
       secret.current = secretFromSignature(signature);
       setUnlocked(true);
       const p = pool ?? (await loadPool());
-      if (p) setView(await loadWallet(publicClient, p, wallet.address, secret.current));
+      if (p) {
+        const fresh = await loadWallet(publicClient, p, signer.address, secret.current);
+        if (selected.current?.toLowerCase() === p.address.toLowerCase()) setView(fresh);
+      }
       setError(undefined);
     } catch (e) {
       secret.current = undefined;
@@ -174,14 +276,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [wallet, pool, loadPool]);
+  }, [wallet, pool, loadPool, sign]);
 
   const send = useCallback(
     async (request: { address: Address; abi: unknown; functionName: string; args: unknown[] }) => {
-      const hash = await wallet!.client.writeContract({ ...request, account: wallet!.client.account!, chain: wallet!.client.chain } as never);
+      const signer = await current();
+      // The key in memory, and the proof made with it, belong to the account that was connected.
+      if (signer !== wallet) throw new Error('Your wallet moved to another account, so nothing was sent. Sign to unlock that account.');
+      if (signer.provider) await useXLayer(signer.provider);
+      const hash = await signer.client.writeContract({ ...request, account: signer.client.account!, chain: signer.client.chain } as never);
       return hash;
     },
-    [wallet],
+    [wallet, current],
   );
 
   const settle = useCallback(async (hash: Hex) => {
@@ -279,9 +385,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const auditorSecret = useCallback(async () => {
     if (!wallet) throw new Error('Connect the auditor wallet first.');
-    const signature = await wallet.client.signMessage({ account: wallet.client.account!, message: AUDITOR_MESSAGE });
-    return secretFromSignature(signature);
-  }, [wallet]);
+    return secretFromSignature((await sign(AUDITOR_MESSAGE)).signature);
+  }, [wallet, sign]);
 
   const practiceAt = deployment?.pools.findIndex((p) => p.test) ?? -1;
   const practiceIndex = practiceAt === -1 ? undefined : practiceAt;
@@ -301,6 +406,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       walletBalance,
       busy,
       error,
+      dismiss,
       toast,
       say,
       connect,
@@ -313,7 +419,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       payRun,
       auditorSecret,
     }),
-    [pool, entry, poolIndex, practiceIndex, mintTest, wallet, unlocked, view, walletBalance, busy, error, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
+    [pool, entry, poolIndex, practiceIndex, mintTest, wallet, unlocked, view, walletBalance, busy, error, dismiss, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
   );
 
   // Warm the prover's circuit while the person reads the page.

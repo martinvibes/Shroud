@@ -10,7 +10,7 @@ import { EXPLORER } from '../lib/deployment.ts';
 import { money } from '../lib/format.ts';
 import { explain, useStore } from '../lib/store.tsx';
 import { Chip, signals } from '../components/Chip.tsx';
-import { Stamp } from '../ui.tsx';
+import { Loading, Stamp } from '../ui.tsx';
 
 const N = PINS.length;
 
@@ -22,7 +22,7 @@ export function Rulebook() {
   const [bits, setBits] = useState<number[]>(() => Array(N).fill(0));
   const [chain, setChain] = useState<string>();
   const table = useMemo(() => (pool ? Array.from({ length: 1 << N }, (_, v) => signals(pool.ruleGates, unpackBits(BigInt(v), N)).at(-1) === 1) : []), [pool]);
-  if (!pool) return <p className="muted" style={{ padding: '48px 0' }}>Reading the rulebook from X Layer.</p>;
+  if (!pool) return <Loading>Reading the rulebook from X Layer</Loading>;
 
   const index = bits.reduce((a, b, i) => a | (b << i), 0);
   const verdict = table[index];

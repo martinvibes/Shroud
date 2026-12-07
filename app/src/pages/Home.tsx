@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import { money, shortAddress, when } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
-import { Arrow, Envelope, Money, Steps } from '../ui.tsx';
+import { Arrow, EmptyArt, Envelope, Loading, Money, Problem, Steps, Token, Weave } from '../ui.tsx';
 
 /** Shown after connecting, before the wallet has signed the key message. */
 export function Unlock() {
-  const { unlock, busy, error } = useStore();
+  const { unlock, busy, error, wallet } = useStore();
   return (
     <div className="page-head narrow gate">
       <h1>
@@ -16,11 +16,13 @@ export function Unlock() {
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={unlock} disabled={busy}>
           {busy ? 'Waiting for your wallet' : 'Sign to unlock'}
-          {busy ? null : <Arrow />}
+          {busy ? <Weave /> : <Arrow />}
         </button>
       </div>
-      <p className="small muted">Use the same wallet every time, and only sign this on a Shroud site you trust.</p>
-      {error ? <p className="hint bad">{error}</p> : null}
+      <p className="small muted">
+        {wallet ? 'Connected with ' + wallet.name + '. ' : ''}Use the same wallet every time, and only sign this on a Shroud site you trust.
+      </p>
+      <Problem text={error} />
     </div>
   );
 }
@@ -37,10 +39,10 @@ export function OpenAccount() {
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn big" onClick={register} disabled={busy}>
           {busy ? 'Opening your account' : 'Open my account'}
-          {busy ? null : <Arrow />}
+          {busy ? <Weave /> : <Arrow />}
         </button>
       </div>
-      {error ? <p className="hint bad">{error}</p> : null}
+      <Problem text={error} />
     </div>
   );
 }
@@ -49,7 +51,7 @@ export function Home() {
   const { view, symbol, pool, act, say, walletBalance } = useStore();
   const [stage, setStage] = useState<Stage>();
   const [problem, setProblem] = useState<string>();
-  if (!view || !pool) return <p className="muted" style={{ padding: '48px 0' }}>Reading your account from X Layer.</p>;
+  if (!view || !pool) return <Loading>Reading your account from X Layer</Loading>;
 
   const waiting = view.pending;
   const readable = waiting.filter((e) => e.amount !== undefined);
@@ -85,7 +87,13 @@ export function Home() {
     <div className="stack-lg">
       <div className="cols">
         <div className="stack">
-          <Envelope from={<>{symbol} on X Layer</>} postmark={view.account.verified ? 'Verified' : undefined}>
+          <Envelope
+            from={
+              <>
+                <Token symbol={symbol} /> {symbol} on X Layer
+              </>
+            }
+            postmark={view.account.verified ? 'Verified' : undefined}>
             <div className="small muted">Held for</div>
             <div className="to addr">{shortAddress(view.address)}</div>
             <div className="small muted" style={{ marginTop: 8 }}>
@@ -133,7 +141,7 @@ export function Home() {
                     </button>
                   </div>
                 )}
-                {problem ? <p className="hint bad">{problem}</p> : null}
+                <Problem text={problem} />
               </div>
             </section>
           ) : null}
@@ -143,7 +151,10 @@ export function Home() {
               <h2>Ledger</h2>
             </div>
             {lines.length === 0 ? (
-              <p className="empty">Nothing yet. Deposit {symbol} to start.</p>
+              <div className="empty">
+                <EmptyArt />
+                <p>Nothing yet. Deposit {symbol} to start.</p>
+              </div>
             ) : (
               <table className="ledger">
                 <thead>

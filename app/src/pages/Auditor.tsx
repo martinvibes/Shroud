@@ -9,7 +9,7 @@ import { noteFromRaw } from '@sdk/wallet.ts';
 import { publicClient } from '../lib/connect.ts';
 import { fieldToMemo, shortAddress, when } from '../lib/format.ts';
 import { explain, useStore } from '../lib/store.tsx';
-import { Money } from '../ui.tsx';
+import { EmptyArt, Loading, Money, Problem } from '../ui.tsx';
 
 type RawNote = { value: Hex; ephX: Hex; ephY: Hex; ctR0: Hex; ctR1: Hex; ctA0: Hex; ctA1: Hex; ctA2: Hex; from: Address; time: number; isPublic: boolean };
 type Row = { key: string; from: Address; to: Address; time: number; raw: RawNote; amount?: bigint; memo?: string };
@@ -44,7 +44,7 @@ export function Auditor({ onConnect }: { onConnect: () => void }) {
     };
   }, [pool]);
 
-  if (!pool) return <p className="muted" style={{ padding: '48px 0' }}>Reading the pool from X Layer.</p>;
+  if (!pool) return <Loading>Reading the pool from X Layer</Loading>;
 
   const unlock = async () => {
     setProblem(undefined);
@@ -100,7 +100,7 @@ export function Auditor({ onConnect }: { onConnect: () => void }) {
             </span>
           ) : null}
         </div>
-        {problem ? <p className="hint bad">{problem}</p> : null}
+        <Problem text={problem} />
       </div>
 
       <section className="sheet">
@@ -109,7 +109,10 @@ export function Auditor({ onConnect }: { onConnect: () => void }) {
           <span className="small muted">{rows ? rows.length + (rows.length === 1 ? ' payment' : ' payments') : 'Loading'}</span>
         </div>
         {rows && rows.length === 0 ? (
-          <p className="empty">No hidden payments have been made in this pool yet.</p>
+          <div className="empty">
+            <EmptyArt />
+            <p>No hidden payments have been made in this pool yet.</p>
+          </div>
         ) : (
           <table className="ledger">
             <thead>

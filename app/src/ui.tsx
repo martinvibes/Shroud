@@ -1,9 +1,10 @@
 // Shared interface pieces.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Veil } from './components/Veil.tsx';
-import { money } from './lib/format.ts';
+import { EXPLORER } from './lib/deployment.ts';
+import { money, shortAddress } from './lib/format.ts';
 import { discoverWallets, type WalletOption } from './lib/connect.ts';
-import { useStore, type Stage } from './lib/store.tsx';
+import { useStore, type Stage, type Toast } from './lib/store.tsx';
 
 /** How long a revealed amount stays visible before the cover returns. */
 const PEEK_MS = 8000;
@@ -97,13 +98,112 @@ export function Steps({ stage, labels }: { stage: Stage; labels: Partial<Record<
         return (
           <li key={s} data-state={state}>
             <span className="tick" aria-hidden="true">
-              {state === 'done' ? '✓' : ''}
+              {state === 'done' ? <Check /> : state === 'doing' ? <Weave size="sm" /> : null}
             </span>
             <span>{labels[s]}</span>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** A tick that draws itself. */
+export function Check() {
+  return (
+    <svg className="check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 8.4 6.6 11.4 12.6 4.9" pathLength={1} />
+    </svg>
+  );
+}
+
+/**
+ * The loader: three threads of the veil with a brighter length running along each, like a
+ * shuttle through cloth. It takes the colour of the text around it.
+ */
+export function Weave({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  return (
+    <svg className={'weave ' + size} viewBox="0 0 48 20" fill="none" aria-hidden="true">
+      {[4, 10, 16].map((y, i) => {
+        const d = `M0 ${y}Q6 ${y - 3.4} 12 ${y}T24 ${y}T36 ${y}T48 ${y}`;
+        return (
+          <g key={y}>
+            <path className="rail" d={d} />
+            <path className="run" d={d} pathLength={100} style={{ animationDelay: i * -0.42 + 's' }} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** A whole page or panel that is still being read from the chain. */
+export function Loading({ children }: { children: ReactNode }) {
+  return (
+    <div className="loading" role="status">
+      <Weave size="lg" />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** Something that went wrong, said once, where the person is looking. */
+export function Problem({ text, onClose }: { text?: string; onClose?: () => void }) {
+  if (!text) return null;
+  return (
+    <div className="problem" role="alert">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="8.25" />
+        <path d="M10 5.8v5.1M10 13.9v.2" />
+      </svg>
+      <p>{text}</p>
+      {onClose ? (
+        <button type="button" onClick={onClose} aria-label="Dismiss">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m4 4 8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The message that drops in over the page after something happens, and leaves by itself. */
+export function ToastView({ toast }: { toast: Toast }) {
+  return (
+    <div className={'toast ' + toast.kind} role={toast.kind === 'bad' ? 'alert' : 'status'} key={toast.id}>
+      <span className="toast-mark" aria-hidden="true">
+        {toast.kind === 'ok' ? (
+          <Check />
+        ) : (
+          <svg viewBox="0 0 16 16" fill="none">
+            <path d={toast.kind === 'bad' ? 'M8 4v5M8 11.6v.2' : 'M8 7.2V12M8 4.2v.2'} />
+          </svg>
+        )}
+      </span>
+      <span>{toast.text}</span>
+      <i aria-hidden="true" />
+    </div>
+  );
+}
+
+const TOKENS: Record<string, string> = { USDT0: 'usdt0.png', USDG: 'usdg.png', tUSD: 'tusd.svg' };
+
+/** A token's own mark. The test dollar's is drawn with a dashed edge, so it never passes for money. */
+export function Token({ symbol, size = 18 }: { symbol: string; size?: number }) {
+  const file = TOKENS[symbol];
+  if (!file) return null;
+  return <img className="token" src={import.meta.env.BASE_URL + 'tokens/' + file} alt="" width={size} height={size} />;
+}
+
+/** A small drawing for a panel with nothing in it yet: an envelope with its amount covered. */
+export function EmptyArt() {
+  return (
+    <svg className="empty-art" viewBox="0 0 96 64" fill="none" aria-hidden="true">
+      <rect x="6" y="8" width="84" height="48" rx="7" />
+      <path d="M7 12 48 37 89 12" />
+      <path className="thread" d="M30 44q4-3.4 8 0t8 0 8 0 8 0 4-2" />
+    </svg>
   );
 }
 
@@ -207,10 +307,81 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
               >
                 {w.icon ? <img src={w.icon} alt="" width={22} height={22} style={{ borderRadius: 5 }} /> : null}
                 {w.name}
+                {busy ? <Weave size="sm" /> : null}
               </button>
             ))
           )}
           <p className="small muted">Shroud never sees your wallet key. You will be asked to switch to X Layer.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Leaving: the wallet's address stands in the middle, and the veil closes over it as you reach
+ * for Disconnect. Nothing is lost by leaving, and the dialog says so.
+ */
+export function WalletDialog({ onClose }: { onClose: () => void }) {
+  const { wallet, disconnect, say, unlocked } = useStore();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  if (!wallet) return null;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(wallet.address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // The address is on screen to copy by hand.
+    }
+  };
+
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="sheet dialog farewell" role="dialog" aria-modal="true" aria-labelledby="farewell-title" onClick={(e) => e.stopPropagation()}>
+        <div className="farewell-coin" aria-hidden="true">
+          <Mark />
+        </div>
+        <h2 id="farewell-title">
+          Disconnect this <em className="serif">wallet?</em>
+        </h2>
+        <div className="who">
+          <span className="addr">{shortAddress(wallet.address)}</span>
+          <span className="who-veil" aria-hidden="true" />
+        </div>
+        <div className="who-links small">
+          <button type="button" className="textlink" onClick={copy}>
+            {copied ? 'Copied' : 'Copy address'}
+          </button>
+          <a className="textlink" href={EXPLORER + '/address/' + wallet.address} target="_blank" rel="noreferrer">
+            View on the explorer
+          </a>
+        </div>
+        <p className="muted">
+          {unlocked ? 'Shroud forgets your key the moment you leave. ' : ''}Your balance stays in your account on X Layer, and {wallet.name} opens it again any time.
+        </p>
+        <div className="farewell-actions">
+          <button type="button" className="btn" onClick={onClose} autoFocus>
+            Stay connected
+          </button>
+          <button
+            type="button"
+            className="btn plain danger"
+            data-testid="disconnect"
+            onClick={() => {
+              disconnect();
+              onClose();
+              say('Disconnected. Your key is gone from this tab.', 'info');
+            }}
+          >
+            Disconnect
+          </button>
         </div>
       </div>
     </div>
