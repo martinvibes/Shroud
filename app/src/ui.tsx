@@ -241,6 +241,7 @@ const ICONS: Record<string, ReactNode> = {
   pay: <path d="M6 18 18 6M9 6h9v9" />,
   move: <path d="M8 4v15m0 0-3.5-3.5M8 19l3.5-3.5M16 20V5m0 0-3.5 3.5M16 5l3.5 3.5" />,
   rulebook: <path d="M8 8h8v8H8zM10 4v4m4-4v4m-4 8v4m4-4v4M4 10h4m-4 4h4m8-4h4m-4 4h4" />,
+  docs: <path d="M7 3.8h7.2L18 7.6v12.6H7zM14 3.8v4h4M10 12.4h5M10 16h5" />,
   auditor: <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5z" />,
 };
 
@@ -250,6 +251,7 @@ const PLACES = [
   { href: '#/move', path: '/move', label: 'Move', icon: 'move' },
   { href: '#/rulebook', path: '/rulebook', label: 'Rulebook', icon: 'rulebook' },
   { href: '#/auditor', path: '/auditor', label: 'Auditor', icon: 'auditor' },
+  { href: '#/docs', path: '/docs', label: 'Docs', icon: 'docs' },
 ];
 
 /** Every place in the app, on a bar that floats at the bottom of the screen. */

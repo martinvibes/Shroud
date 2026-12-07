@@ -4,6 +4,7 @@ import { shortAddress } from './lib/format.ts';
 import { scrollToTop, useReveal, useSmoothScroll } from './lib/motion.ts';
 import { useStore } from './lib/store.tsx';
 import { Auditor } from './pages/Auditor.tsx';
+import { Docs } from './pages/Docs.tsx';
 import { Home, OpenAccount, Unlock } from './pages/Home.tsx';
 import { Landing } from './pages/Landing.tsx';
 import { Move } from './pages/Move.tsx';
@@ -71,6 +72,7 @@ export function App() {
     );
   } else if (path === '/rulebook') page = <Rulebook />;
   else if (path === '/auditor') page = <Auditor onConnect={openConnect} />;
+  else if (path === '/docs') page = <Docs />;
   else if (!unlocked) page = <Unlock />;
   else if (view && !view.account.registered) page = <OpenAccount />;
   else if (path === '/pay') page = <Pay />;
@@ -78,7 +80,7 @@ export function App() {
   else if (path === '/move') page = <Move start={route.includes('withdraw') ? 'withdraw' : 'deposit'} key={route} />;
   else page = <Home />;
   // The two screens before an account is open say what went wrong themselves, under their button.
-  const gate = path !== '/rulebook' && path !== '/auditor' && (!unlocked || Boolean(view && !view.account.registered));
+  const gate = path !== '/rulebook' && path !== '/auditor' && path !== '/docs' && (!unlocked || Boolean(view && !view.account.registered));
 
   return (
     <>
@@ -102,6 +104,9 @@ export function App() {
               </a>
               <a href="#/auditor" aria-current={path === '/auditor' ? 'page' : undefined}>
                 Auditor
+              </a>
+              <a href="#/docs" aria-current={path === '/docs' ? 'page' : undefined}>
+                Docs
               </a>
             </nav>
           )}
