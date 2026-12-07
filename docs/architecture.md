@@ -138,7 +138,11 @@ follows the wallet if its account changes, and switches the wallet to X Layer be
 
 The app is built from `deployments/xlayer.json`, so the addresses it uses are the ones in the README. It serves its own
 copy of the proving parameters (4 MB, hash-checked when fetched at build time), so a visitor's browser asks no third
-party for anything. The only requests a page makes are to an X Layer RPC and to the wallet.
+party for anything. The only requests the built app makes are to an X Layer RPC and to the wallet.
+
+Before every step that needs the wallet, a panel called "What your wallet will ask" lists the requests in order, the
+network fee of each (measured gas times the gas price read from the chain) and whether the wallet holds enough OKB.
+The gas figures are in `app/src/lib/fees.ts`.
 
 Before a payment is signed, the app runs the rulebook on the same eight facts and says which rule would refuse it.
 

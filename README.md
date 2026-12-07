@@ -259,7 +259,9 @@ The full table is in the [threat model](docs/threat-model.md). In short:
   supported.
 - **Smart-contract wallets can't open an account yet**, because keys are derived from a wallet signature.
 - **Phones are untested for proving.** The layout works on a phone; proof times were measured on desktop Chrome.
-- **The app is served by an ordinary web host today.** The DeWEB build is tested on a fork and waits for funding.
+- **The app is served by an ordinary web host today.** The host adds a visitor-counting script of its own to the page
+  (path, time on page, scroll depth), which calls `vercy.fun`. It is not part of the build. The DeWEB build, which has
+  no such thing, is tested on a fork and waits for funding.
 
 ## Run it yourself
 

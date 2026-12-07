@@ -308,6 +308,13 @@ export function Docs() {
               <p>No. Pick the tUSD pool and mint test dollars for free. You only need a little OKB for gas.</p>
             </details>
             <details>
+              <summary>What does it cost?</summary>
+              <p>
+                Only X Layer's network fee, paid in OKB. At the usual gas price a hidden payment is about 0.00006 OKB, a pay run of 12 about 0.00013, and opening an account or depositing a few millionths. Before every step, "What your wallet
+                will ask" shows the fee and whether your wallet holds enough OKB.
+              </p>
+            </details>
+            <details>
               <summary>Is this a mixer?</summary>
               <p>No. Who paid whom is always public, and an auditor can read every amount. Only the amounts and balances are hidden from everyone else.</p>
             </details>

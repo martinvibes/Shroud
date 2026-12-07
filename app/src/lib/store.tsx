@@ -48,6 +48,13 @@ type Store = {
   view?: WalletView;
   /** The connected wallet's public balance of the pool's token. */
   walletBalance?: bigint;
+  /** How much of that token the wallet has already allowed the pool to take. */
+  allowance?: bigint;
+  /** The connected wallet's OKB, which pays network fees, and the gas price on X Layer now. */
+  okb?: bigint;
+  gasPrice?: bigint;
+  /** Read the wallet's OKB and the gas price again. */
+  readGas(): Promise<void>;
   busy: boolean;
   error?: string;
   /** Clear the error on screen. */
@@ -117,6 +124,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Connected | undefined>(() => devWallet());
   const [view, setView] = useState<WalletView>();
   const [walletBalance, setWalletBalance] = useState<bigint>();
+  const [allowance, setAllowance] = useState<bigint>();
+  const [okb, setOkb] = useState<bigint>();
+  const [gasPrice, setGasPrice] = useState<bigint>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<Toast>();
@@ -148,6 +158,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return p;
   }, [entry]);
 
+  const readGas = useCallback(async () => {
+    const address = wallet?.address;
+    try {
+      const [price, held] = await Promise.all([publicClient.getGasPrice(), address ? publicClient.getBalance({ address }) : undefined]);
+      if (who.current !== address) return;
+      setGasPrice(price);
+      setOkb(held);
+    } catch {
+      // The fee is a guide. If it cannot be read now, the next read will have it.
+    }
+  }, [wallet]);
+
   const refresh = useCallback(async () => {
     // A read that started for one pool or one account must not land on another. The key in memory
     // is the connected account's, so a read for an account the wallet has left is dropped too.
@@ -155,21 +177,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const p = await loadPool();
       if (!p || !wallet || !mine(p)) return;
-      const [fresh, held] = await Promise.all([
+      const [fresh, held, allowed] = await Promise.all([
         secret.current !== undefined ? loadWallet(publicClient, p, wallet.address, secret.current) : undefined,
         publicClient.readContract({ address: p.token, abi: erc20, functionName: 'balanceOf', args: [wallet.address] }),
+        publicClient.readContract({ address: p.token, abi: erc20, functionName: 'allowance', args: [wallet.address, p.address] }),
+        readGas(),
       ]);
       if (!mine(p)) return;
       if (fresh) setView(fresh);
       setWalletBalance(held);
+      setAllowance(allowed);
     } catch (e) {
       if (who.current === wallet?.address) setError(explain(e));
     }
-  }, [loadPool, wallet]);
+  }, [loadPool, wallet, readGas]);
 
   useEffect(() => {
     setPool(undefined);
     setView(undefined);
+    setAllowance(undefined);
+    setOkb(undefined);
     void refresh();
   }, [refresh]);
 
@@ -404,6 +431,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       unlocked,
       view,
       walletBalance,
+      allowance,
+      okb,
+      gasPrice,
+      readGas,
       busy,
       error,
       dismiss,
@@ -419,7 +450,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       payRun,
       auditorSecret,
     }),
-    [pool, entry, poolIndex, practiceIndex, mintTest, wallet, unlocked, view, walletBalance, busy, error, dismiss, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
+    [pool, entry, poolIndex, practiceIndex, mintTest, wallet, unlocked, view, walletBalance, allowance, okb, gasPrice, readGas, busy, error, dismiss, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
   );
 
   // Warm the prover's circuit while the person reads the page.

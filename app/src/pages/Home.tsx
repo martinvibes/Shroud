@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { money, shortAddress, when } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
+import { WalletAsk } from '../components/WalletAsk.tsx';
+import { GAS } from '../lib/fees.ts';
 import { Arrow, EmptyArt, Envelope, Loading, Money, Problem, Steps, Token, Weave } from '../ui.tsx';
 
 /** Shown after connecting, before the wallet has signed the key message. */
@@ -42,6 +44,7 @@ export function OpenAccount() {
           {busy ? <Weave /> : <Arrow />}
         </button>
       </div>
+      <WalletAsk inline asks={[{ what: 'Open your Shroud account', note: 'It stores your encryption key in the pool. No ' + symbol + ' moves.', gas: GAS.register }]} leaves="Only the fee." />
       <Problem text={error} />
     </div>
   );
@@ -141,6 +144,7 @@ export function Home() {
                     </button>
                   </div>
                 )}
+                {stage ? null : <WalletAsk inline asks={[{ what: 'Collect what is waiting', note: 'It needs a proof, so the fee is the same whatever the amount.', gas: GAS.collect }]} leaves="Only the fee." />}
                 <Problem text={problem} />
               </div>
             </section>

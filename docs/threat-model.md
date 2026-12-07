@@ -32,7 +32,7 @@ Shroud is confidential, not anonymous. It does not hide that two addresses deal 
 | One refused line in a pay run slips through | The run is one proof. If the rulebook refuses any line, there is no proof and nobody is paid. |
 | A lost device loses the money | Nothing is kept in the browser. One wallet signature and the chain's state rebuild the keys and the balance. |
 | A stuck pool traps money | A pause stops deposits and hidden payments. It never stops withdrawals. |
-| The app talks to a third party | The built app requests only its own files, an X Layer RPC and the wallet. The browser walkthroughs fail if it asks any other host for anything. |
+| The app talks to a third party | The built app requests only its own files, an X Layer RPC and the wallet. The browser walkthroughs fail if it asks any other host for anything. The live site's host adds one script of its own, see below. |
 | The wrong wallet account signs | The app follows the wallet's active account and refuses to send if the account changed mid-action. |
 
 ## What Shroud trusts
@@ -48,8 +48,10 @@ Shroud is confidential, not anonymous. It does not hide that two addresses deal 
   has been audited as used here.
 - **TapeOut.** The processor is the source of the rulebook's netlist. TapeOut is unaudited and its factory is
   upgradeable; the pinned hash turns a changed chip into a stopped pool, not a changed rule.
-- **The web host.** The live app is served by an ordinary host, which could serve different code. The DeWEB build,
-  where every file is on X Layer and hash-checked, is tested on a fork and not yet published on mainnet.
+- **The web host.** The live app is served by an ordinary host, which could serve different code. It already adds one
+  thing: a visitor-counting script (`/vercy-analytics.js`: path, time on page, scroll depth) that reports to
+  `vercy.fun`. The DeWEB build, where every file is on X Layer and hash-checked, is tested on a fork and not yet
+  published on mainnet.
 - **Your wallet.** Whoever can sign with it can rebuild your keys.
 
 ## Known gaps

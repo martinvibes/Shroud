@@ -3,10 +3,12 @@ import { useState } from 'react';
 import type { Address } from 'viem';
 import { isAddress, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
+import { WalletAsk, type Ask } from '../components/WalletAsk.tsx';
+import { GAS } from '../lib/fees.ts';
 import { Problem, Steps, Token, Weave } from '../ui.tsx';
 
 export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
-  const { view, pool, symbol, walletBalance, deposit, act, say, busy, practice, practiceIndex, choosePool, mintTest } = useStore();
+  const { view, pool, symbol, walletBalance, allowance, deposit, act, say, busy, practice, practiceIndex, choosePool, mintTest } = useStore();
   const [mode, setMode] = useState(start);
   const [amountText, setAmountText] = useState('');
   const [toText, setToText] = useState('');
@@ -30,6 +32,18 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
     else if (amount !== undefined && amount > available) blocker = 'You only have ' + money(available) + ' ' + symbol + ' available.';
   }
   const ready = amount !== undefined && !blocker && !stage;
+
+  // What the wallet will show, in order. The pool is only asked for an allowance it does not have.
+  const sum = amount === undefined ? undefined : money(amount) + ' ' + symbol;
+  const needsAllowance = allowance === undefined || (amount === undefined ? allowance === 0n : allowance < amount);
+  const asks: Ask[] =
+    mode === 'deposit'
+      ? [
+          ...(needsAllowance ? [{ what: 'Allow the pool to take ' + (sum ?? 'your ' + symbol), note: 'Asked only when the pool is not yet allowed this much.', gas: GAS.approve }] : []),
+          { what: 'Deposit ' + (sum ?? symbol), note: 'Public. Anyone can see this amount.', gas: GAS.deposit },
+        ]
+      : [{ what: 'Withdraw ' + (sum ?? symbol), note: 'Public. It arrives at ' + (isAddress(to) ? shortAddress(to) : 'the address you give') + ' in full.', gas: GAS.withdraw }];
+  const leaves = mode === 'deposit' ? (sum ?? 'The deposit') + ' and the ' + (asks.length > 1 ? 'fees.' : 'fee.') : 'Only the fee. The money comes out of Shroud.';
 
   const submit = async () => {
     if (!ready || amount === undefined) return;
@@ -114,6 +128,7 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
           </div>
         ) : null}
         {blocker ? <p className="hint bad">{blocker}</p> : null}
+        {stage ? null : <WalletAsk inline asks={asks} leaves={leaves} />}
         {stage ? (
           <Steps
             stage={stage}

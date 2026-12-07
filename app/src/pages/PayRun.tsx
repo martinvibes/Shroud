@@ -8,6 +8,8 @@ import { publicClient } from '../lib/connect.ts';
 import { EXPLORER } from '../lib/deployment.ts';
 import { MEMO_BYTES, isAddress, memoLength, memoToField, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Stage } from '../lib/store.tsx';
+import { WalletAsk, useGasCheck } from '../components/WalletAsk.tsx';
+import { GAS } from '../lib/fees.ts';
 import { Money, PayModes, Problem, Stamp, Steps } from '../ui.tsx';
 
 type Row = { id: number; to: string; amount: string };
@@ -60,6 +62,7 @@ export function PayRun() {
   const filled = rows.filter((r) => !isEmpty(r));
   const inRun = filled.slice(0, RUN_SIZE);
   const waiting = filled.length - inRun.length;
+  const gas = useGasCheck(GAS.run(inRun.length));
 
   // Look up each address once: is it a Shroud account, and is it verified?
   const wanted = inRun.map((r) => r.to.trim().toLowerCase()).filter((a) => isAddress(a) && !accounts[a]).join(',');
@@ -311,6 +314,7 @@ export function PayRun() {
               <span className="hint">Attached to every payment. Only the auditor can read it.</span>
             </div>
             {blocker ? <p className="hint bad">{blocker}</p> : null}
+            {!blocker && gas.state === 'low' ? <p className="hint bad">Your wallet has too little OKB for the network fee. See "What your wallet will ask".</p> : null}
             {stage ? (
               <Steps stage={stage} labels={{ reading: 'Reading your account', proving: 'Sealing ' + (lines.length === 1 ? '1 amount' : lines.length + ' amounts') + ' in one proof', signing: 'Confirm in your wallet', confirming: 'Waiting for X Layer' }} />
             ) : (
@@ -367,6 +371,16 @@ export function PayRun() {
               </ul>
             )}
           </section>
+          <WalletAsk
+            asks={[
+              {
+                what: inRun.length > 1 ? 'Send ' + inRun.length + ' hidden payments at once' : 'Send the pay run',
+                note: 'One proof and one transaction, however many people are paid.',
+                gas: GAS.run(inRun.length),
+              },
+            ]}
+            leaves="Only the fee. The payments come out of your Shroud balance."
+          />
         </aside>
       </div>
     </>

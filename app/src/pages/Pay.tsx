@@ -8,10 +8,13 @@ import { publicClient } from '../lib/connect.ts';
 import { EXPLORER } from '../lib/deployment.ts';
 import { MEMO_BYTES, isAddress, memoLength, memoToField, money, parseMoney, shortAddress } from '../lib/format.ts';
 import { explain, useStore, type Receipt, type Stage } from '../lib/store.tsx';
+import { WalletAsk, useGasCheck } from '../components/WalletAsk.tsx';
+import { GAS } from '../lib/fees.ts';
 import { Money, PayModes, Problem, Stamp, Steps, Token } from '../ui.tsx';
 
 export function Pay() {
   const { view, pool, symbol, act } = useStore();
+  const gas = useGasCheck(GAS.pay);
   const [to, setTo] = useState('');
   const [amountText, setAmountText] = useState('');
   const [memo, setMemo] = useState('');
@@ -162,6 +165,7 @@ export function Pay() {
             <span className="hint">Only the auditor can read it.</span>
           </div>
           {blocker ? <p className="hint bad">{blocker}</p> : null}
+          {!blocker && gas.state === 'low' ? <p className="hint bad">Your wallet has too little OKB for the network fee. See "What your wallet will ask".</p> : null}
           {stage ? (
             <Steps stage={stage} labels={{ reading: 'Reading your account', proving: 'Sealing the amount', signing: 'Confirm in your wallet', confirming: 'Waiting for X Layer' }} />
           ) : (
@@ -202,6 +206,7 @@ export function Pay() {
               {shortAddress(view.address)} paid {toOk ? shortAddress(to.trim()) : 'the recipient'} <Money />
             </p>
           </section>
+          <WalletAsk asks={[{ what: 'Send the hidden payment', note: 'The proof is made here first, then your wallet opens once.', gas: GAS.pay }]} leaves="Only the fee. The payment comes out of your Shroud balance." />
         </aside>
       </div>
     </>

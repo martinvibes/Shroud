@@ -190,6 +190,10 @@ try {
 }
 
 await browser.close();
+// The web host puts a visitor-counting script of its own on the page. It is not part of the build,
+// so it is reported and not counted against the app.
+const HOSTS_OWN = ['https://vercy.fun'];
+for (const origin of HOSTS_OWN) if (outside.delete(origin)) console.log("\nnote: the web host's own analytics script called " + origin);
 if (outside.size) errors.push('the app made requests to ' + [...outside].join(', '));
 console.log('\ncost: ' + formatEther(before - (await publicClient.getBalance({ address: operator.address }))) + ' OKB from the operator');
 if (errors.length) {
