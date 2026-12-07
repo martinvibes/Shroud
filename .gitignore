@@ -29,3 +29,7 @@ app/e2e/shots/
 
 # proving parameters, fetched and checked by sdk/scripts/fetch-crs.ts
 app/public/crs/
+
+# the demo film: sources, captures and renders are kept locally
+video/
+app/e2e/film.ts

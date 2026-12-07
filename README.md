@@ -7,6 +7,7 @@
 <p align="center"><b>Everyone can see who you paid. Nobody can see how much.</b><br/>Confidential stablecoin payments on X Layer, governed by a public TapeOut rulebook.</p>
 
 <p align="center">
+  <a href="https://youtu.be/dVRT3yrhjSg"><img alt="Watch the demo video, 2 minutes 43 seconds" src="https://img.shields.io/badge/demo%20video-2%3A43-ffa94d?style=flat-square&labelColor=0b0b0a&logo=youtube&logoColor=white" /></a>
   <a href="https://shroud.vercy.fun"><img alt="Live on X Layer mainnet" src="https://img.shields.io/badge/live-X%20Layer%20mainnet-ffa94d?style=flat-square&labelColor=0b0b0a" /></a>
   <a href="#mainnet-proof"><img alt="TapeOut circuit 1024" src="https://img.shields.io/badge/rulebook-TapeOut%20circuit%201024-edebe4?style=flat-square&labelColor=0b0b0a" /></a>
   <a href="#mainnet-proof"><img alt="3 pools on mainnet" src="https://img.shields.io/badge/pools-USDT0%20%C2%B7%20USDG%20%C2%B7%20tUSD-edebe4?style=flat-square&labelColor=0b0b0a" /></a>
@@ -17,6 +18,7 @@
 
 <p align="center">
   <a href="https://shroud.vercy.fun"><b>Live app</b></a> ·
+  <a href="https://youtu.be/dVRT3yrhjSg"><b>Demo video</b></a> ·
   <a href="https://shroud.vercy.fun/#/rulebook"><b>The rulebook</b></a> ·
   <a href="https://shroud.vercy.fun/#/docs"><b>Docs in the app</b></a> ·
   <a href="#mainnet-proof"><b>Mainnet proof</b></a> ·
@@ -41,6 +43,7 @@ the numbers.
 Built for **X Layer TapeOut Accelerate**.
 
 - Live app: https://shroud.vercy.fun
+- Demo video: https://youtu.be/dVRT3yrhjSg (2 minutes 43 seconds)
 - TapeOut processor: `0x60918C204F3c94630D3D793738Fc36293c8405D6` (processor 222), rulebook circuit ID **1024**
 - Docs: [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [walkthrough](docs/demo.md), and a [docs page in the app](https://shroud.vercy.fun/#/docs)
 - Licence: MIT
@@ -49,6 +52,29 @@ Built for **X Layer TapeOut Accelerate**.
 > The practice pool uses a test dollar with no value; its contract, verifiers and rulebook are the same as the real pools'.
 
 ---
+
+## Demo video
+
+<p align="center">
+  <a href="https://youtu.be/dVRT3yrhjSg"><img src="https://img.youtube.com/vi/dVRT3yrhjSg/maxresdefault.jpg" width="100%" alt="Watch the Shroud demo video on YouTube" /></a>
+</p>
+
+**[Watch it on YouTube](https://youtu.be/dVRT3yrhjSg)**. It runs 2 minutes 43 seconds and covers the problem, the
+rulebook circuit, and every screen of the app. The payments in it are real transactions on X Layer mainnet, made in the
+tUSD practice pool.
+
+| Time | What it shows |
+|---|---|
+| [0:00](https://youtu.be/dVRT3yrhjSg?t=0) | The problem: every payment and every balance on X Layer is public |
+| [0:19](https://youtu.be/dVRT3yrhjSg?t=19) | Shroud in one line |
+| [0:29](https://youtu.be/dVRT3yrhjSg?t=29) | How a hidden payment works |
+| [0:40](https://youtu.be/dVRT3yrhjSg?t=40) | The rulebook: a 15-gate TapeOut circuit, checked inside the proof |
+| [1:01](https://youtu.be/dVRT3yrhjSg?t=61) | The live site |
+| [1:11](https://youtu.be/dVRT3yrhjSg?t=71) | Open an account and deposit |
+| [1:30](https://youtu.be/dVRT3yrhjSg?t=90) | Pay one person, then a whole team with one proof |
+| [1:55](https://youtu.be/dVRT3yrhjSg?t=115) | The rulebook page and the auditor's view |
+| [2:14](https://youtu.be/dVRT3yrhjSg?t=134) | Why X Layer |
+| [2:26](https://youtu.be/dVRT3yrhjSg?t=146) | What is live today |
 
 ## The problem
 
