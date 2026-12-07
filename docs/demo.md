@@ -1,6 +1,6 @@
 # Walkthrough
 
-The live app is at https://shroud-three.vercel.app, on X Layer mainnet. This page walks through it by hand, then shows
+The live app is at https://shroud.vercy.fun, on X Layer mainnet. This page walks through it by hand, then shows
 how the same walk is run by a script.
 
 You need a browser wallet on X Layer and a little OKB for gas: under 0.001 OKB for everything below. The practice pool's

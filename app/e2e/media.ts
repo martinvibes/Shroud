@@ -1,6 +1,6 @@
 // Take the screenshots the README shows, from the published app on X Layer mainnet.
 //
-//   node e2e/media.ts                        against https://shroud-three.vercel.app
+//   node e2e/media.ts                        against https://shroud.vercy.fun
 //
 // It only reads and signs. The injected wallet refuses to send a transaction, so this costs
 // nothing. It uses the wallet that `node e2e/live.ts` left an account for (deployments/walk.key)
@@ -15,7 +15,7 @@ import { xlayer } from '../../sdk/src/tapeout.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const APP = process.env.APP_URL ?? 'https://shroud-three.vercel.app';
+const APP = process.env.APP_URL ?? 'https://shroud.vercy.fun';
 const media = path.join(root, 'docs/media');
 fs.mkdirSync(media, { recursive: true });
 if (fs.existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, '.env'));

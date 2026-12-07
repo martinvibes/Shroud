@@ -7,7 +7,7 @@
 <p align="center"><b>Everyone can see who you paid. Nobody can see how much.</b><br/>Confidential stablecoin payments on X Layer, governed by a public TapeOut rulebook.</p>
 
 <p align="center">
-  <a href="https://shroud-three.vercel.app"><img alt="Live on X Layer mainnet" src="https://img.shields.io/badge/live-X%20Layer%20mainnet-ffa94d?style=flat-square&labelColor=0b0b0a" /></a>
+  <a href="https://shroud.vercy.fun"><img alt="Live on X Layer mainnet" src="https://img.shields.io/badge/live-X%20Layer%20mainnet-ffa94d?style=flat-square&labelColor=0b0b0a" /></a>
   <a href="#mainnet-proof"><img alt="TapeOut circuit 1024" src="https://img.shields.io/badge/rulebook-TapeOut%20circuit%201024-edebe4?style=flat-square&labelColor=0b0b0a" /></a>
   <a href="#mainnet-proof"><img alt="3 pools on mainnet" src="https://img.shields.io/badge/pools-USDT0%20%C2%B7%20USDG%20%C2%B7%20tUSD-edebe4?style=flat-square&labelColor=0b0b0a" /></a>
   <img alt="A payment proof takes 0.5 seconds in the browser" src="https://img.shields.io/badge/proof-0.5%20s%20in%20the%20browser-ffa94d?style=flat-square&labelColor=0b0b0a" />
@@ -16,16 +16,16 @@
 </p>
 
 <p align="center">
-  <a href="https://shroud-three.vercel.app"><b>Live app</b></a> ·
-  <a href="https://shroud-three.vercel.app/#/rulebook"><b>The rulebook</b></a> ·
-  <a href="https://shroud-three.vercel.app/#/docs"><b>Docs in the app</b></a> ·
+  <a href="https://shroud.vercy.fun"><b>Live app</b></a> ·
+  <a href="https://shroud.vercy.fun/#/rulebook"><b>The rulebook</b></a> ·
+  <a href="https://shroud.vercy.fun/#/docs"><b>Docs in the app</b></a> ·
   <a href="#mainnet-proof"><b>Mainnet proof</b></a> ·
   <a href="#see-it"><b>Screenshots</b></a> ·
   <a href="#中文简介"><b>中文</b></a>
 </p>
 
 <p align="center">
-  <a href="https://shroud-three.vercel.app"><img src="docs/media/banner.png" width="100%" alt="Shroud: everyone sees who, nobody sees how much. Confidential stablecoin payments on X Layer" /></a>
+  <a href="https://shroud.vercy.fun"><img src="docs/media/banner.png" width="100%" alt="Shroud: everyone sees who, nobody sees how much. Confidential stablecoin payments on X Layer" /></a>
 </p>
 
 Every payment on X Layer is public: the amount, and the whole balance behind it. Shroud keeps the parties public and hides
@@ -40,9 +40,9 @@ the numbers.
 
 Built for **X Layer TapeOut Accelerate**.
 
-- Live app: https://shroud-three.vercel.app
+- Live app: https://shroud.vercy.fun
 - TapeOut processor: `0x60918C204F3c94630D3D793738Fc36293c8405D6` (processor 222), rulebook circuit ID **1024**
-- Docs: [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [walkthrough](docs/demo.md), and a [docs page in the app](https://shroud-three.vercel.app/#/docs)
+- Docs: [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [walkthrough](docs/demo.md), and a [docs page in the app](https://shroud.vercy.fun/#/docs)
 - Licence: MIT
 
 > Every payment in the live app is a real proof, checked by a verifier contract on X Layer mainnet. Nothing is mocked.
@@ -67,7 +67,7 @@ compliance rules in a public circuit that anyone can read and nobody can skip.
 
 You need a wallet on X Layer with a little OKB for gas (under 0.001 OKB for all of it). The dollars are free.
 
-1. Open **[shroud-three.vercel.app](https://shroud-three.vercel.app)**, press **Connect** and pick your wallet. OKX
+1. Open **[shroud.vercy.fun](https://shroud.vercy.fun)**, press **Connect** and pick your wallet. OKX
    Wallet, MetaMask and other browser wallets work. Shroud switches the wallet to X Layer.
 2. Choose **tUSD** in the top bar. That is the practice pool. Press **Sign to unlock**, then **Open my account**.
 3. Go to **Move**. Press **Get 100 tUSD**, deposit 60 and collect it. Your balance is now a commitment on chain.
@@ -80,7 +80,7 @@ You need a wallet on X Layer with a little OKB for gas (under 0.001 OKB for all 
    0xb6e0fc55dd3eE5572799449DDB396a045B239A18, 4
    0xEccd8876fc5B70554F6e77B382C5499eD5EBa8B4, 5
    ```
-6. Open **[Rulebook](https://shroud-three.vercel.app/#/rulebook)**. The 15 gates are read live from TapeOut circuit 1024.
+6. Open **[Rulebook](https://shroud.vercy.fun/#/rulebook)**. The 15 gates are read live from TapeOut circuit 1024.
    Set the eight facts and watch the answer change. No wallet is needed for this page.
 7. Open **Auditor** and try to unlock it. Your wallet is refused. Only the auditor key uncovers the amounts.
 
@@ -317,11 +317,12 @@ node scripts/operator.ts freeze 0xAccount     # also: unverify, unfreeze, pause,
 **The web app.** `pnpm build` at the root writes the mainnet build to `dist`: static files that any host can serve. No
 environment variables and no secrets are needed.
 
-The repository is set up for hosts that build with [Railpack](https://railpack.com), such as Vercy and Railway: connect
-the repository and push. Railpack sees a Vite site (the root `vite` dependency and the words `vite build` in the build
-script are what it looks for), runs the script, and serves `dist` with Caddy using the [`Caddyfile`](Caddyfile) at the
-root. [`railpack.json`](railpack.json) pins Node 22. The Caddyfile, like `app/public/vercel.json`, sets the two headers
-that let the prover use every core; without them the app still works, on one thread.
+The live app is hosted on [Vercy](https://vercy.fun), which builds with [Railpack](https://railpack.com): every push to
+`main` is built and published. Railpack sees a Vite site (the root `vite` dependency and the words `vite build` in the
+build script are what it looks for), runs the script, and serves `dist` with Caddy using the [`Caddyfile`](Caddyfile) at
+the root. [`railpack.json`](railpack.json) pins Node 22. The Caddyfile sets the two headers that let the prover use
+every core; without them the app still works, on one thread. Any other Railpack host, such as Railway, works the same
+way.
 
 **DeWEB.** `node scripts/deweb.ts --build` prints the upload plan, and `--broadcast` publishes the app into the rulebook
 circuit's own container: about 13.4 MB in about 565 transactions, 0.08 OKB to open the container and about 0.06 OKB in
@@ -360,7 +361,7 @@ node e2e/media.ts                                # the pictures on this page; si
 
 ## 中文简介
 
-Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（电路 1024，15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。支持批量发薪：一个证明、一笔交易最多向 12 个账户付款，每个收款人只能看到自己的金额。已部署在 X Layer 主网：https://shroud-three.vercel.app
+Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（电路 1024，15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。支持批量发薪：一个证明、一笔交易最多向 12 个账户付款，每个收款人只能看到自己的金额。已部署在 X Layer 主网：https://shroud.vercy.fun
 
 ## Licence
 

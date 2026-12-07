@@ -2,7 +2,7 @@
 // injects one (EIP-6963), so connecting, switching network, signing and sending take the same
 // paths they take for a person.
 //
-//   node e2e/live.ts                         against https://shroud-three.vercel.app
+//   node e2e/live.ts                         against https://shroud.vercy.fun
 //   APP_URL=https://... node e2e/live.ts     against another copy of the app
 //
 // A fresh wallet, sent a little OKB by the operator, opens an account in the practice pool, mints
@@ -18,7 +18,7 @@ import { xlayer } from '../../sdk/src/tapeout.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const APP = process.env.APP_URL ?? 'https://shroud-three.vercel.app';
+const APP = process.env.APP_URL ?? 'https://shroud.vercy.fun';
 const shots = path.join(here, 'shots');
 fs.mkdirSync(shots, { recursive: true });
 if (fs.existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, '.env'));
