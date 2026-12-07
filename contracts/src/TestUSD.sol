@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-/// @notice A 6-decimal test stablecoin that anyone can mint. For tests and local demos only.
+/// @notice A 6-decimal test dollar that anyone can mint. It has no value.
+/// @dev Used in tests and on local forks, and as the token of the practice pool on mainnet, so
+///      Shroud can be tried without holding a real stablecoin.
 contract TestUSD {
+    /// @dev One mint is limited so that no balance can ever come near a pool's cap by minting.
+    uint256 public constant MAX_MINT = 1_000_000e6;
+
+    error MintTooLarge();
+
     string public constant name = "Test USD";
     string public constant symbol = "tUSD";
     uint8 public constant decimals = 6;
@@ -14,6 +21,7 @@ contract TestUSD {
     event Approval(address indexed owner, address indexed spender, uint256 value);
 
     function mint(address to, uint256 amount) external {
+        if (amount > MAX_MINT) revert MintTooLarge();
         totalSupply += amount;
         balanceOf[to] += amount;
         emit Transfer(address(0), to, amount);

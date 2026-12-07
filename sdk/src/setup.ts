@@ -21,8 +21,15 @@ export const DEMO_LIMITS: Limits = {
   poolCap: 5_000_000_000n, // 5,000 in the pool
 };
 
+/**
+ * The cap for a practice pool. Its token is free to mint, so a real cap could be filled by anyone
+ * and would close the pool to deposits. One mint is limited, so this figure cannot be reached.
+ */
+export const TEST_POOL_CAP = 10n ** 30n;
+
 export type SetupOptions = {
-  tokens: { symbol: string; address: Address }[];
+  /** `test` marks a token anyone can mint. Its pool is for practice and is labelled so in the app. */
+  tokens: { symbol: string; address: Address; test?: boolean }[];
   ruleProcessor?: Address;
   /** An already taped-out rulebook circuit. If absent, the default rulebook is taped out. */
   ruleId?: bigint;
@@ -37,7 +44,7 @@ export type Deployment = {
   verifier: Address;
   payrollVerifier: Address;
   rule: { processor: Address; id: number; gates: number };
-  pools: { symbol: string; token: Address; address: Address }[];
+  pools: { symbol: string; token: Address; address: Address; test?: boolean }[];
 };
 
 /** The auditor key of a wallet: derived from its signature over a fixed message. */
@@ -61,9 +68,10 @@ export async function setup(c: Clients, o: SetupOptions, log: (s: string) => voi
   const limits = o.limits ?? DEMO_LIMITS;
   const pools = [];
   for (const t of o.tokens) {
-    const address = await deployPool(c, { token: t.address, verifier: verifiers.action, payrollVerifier: verifiers.payroll, ruleProcessor: processor, ruleId, auditorPk, ...limits, ruleDelay: o.ruleDelay ?? 3600n, operator });
+    const poolCap = t.test ? TEST_POOL_CAP : limits.poolCap;
+    const address = await deployPool(c, { token: t.address, verifier: verifiers.action, payrollVerifier: verifiers.payroll, ruleProcessor: processor, ruleId, auditorPk, ...limits, poolCap, ruleDelay: o.ruleDelay ?? 3600n, operator });
     log(t.symbol + ' pool deployed: ' + address);
-    pools.push({ symbol: t.symbol, token: t.address, address });
+    pools.push({ symbol: t.symbol, token: t.address, address, ...(t.test ? { test: true } : {}) });
   }
   const block = await c.publicClient.getBlockNumber();
   return { chainId: c.publicClient.chain!.id, block: Number(block), operator, verifier: verifiers.action, payrollVerifier: verifiers.payroll, rule: { processor, id: Number(ruleId), gates: rulebook.gates.length }, pools };

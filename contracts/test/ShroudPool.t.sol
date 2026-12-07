@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {ShroudPool, IHonkVerifier} from "../src/ShroudPool.sol";
 import {ITapeOutFactory} from "../src/tapeout/ITapeOut.sol";
 import {NetlistLib} from "../src/tapeout/NetlistLib.sol";
-import {TestUSD} from "./mocks/TestUSD.sol";
+import {TestUSD} from "../src/TestUSD.sol";
 
 /// @dev Accepts or rejects every proof. A test can also tell it which public inputs to expect,
 ///      and it then rejects a proof that is shown anything else.

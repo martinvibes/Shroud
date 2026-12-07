@@ -6,7 +6,7 @@ import { explain, useStore, type Stage } from '../lib/store.tsx';
 import { Steps } from '../ui.tsx';
 
 export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
-  const { view, pool, symbol, walletBalance, deposit, act, say } = useStore();
+  const { view, pool, symbol, walletBalance, deposit, act, say, busy, practice, practiceIndex, choosePool, mintTest } = useStore();
   const [mode, setMode] = useState(start);
   const [amountText, setAmountText] = useState('');
   const [toText, setToText] = useState('');
@@ -86,6 +86,22 @@ export function Move({ start }: { start: 'deposit' | 'withdraw' }) {
               : 'Available in Shroud: ' + money(available) + ' ' + symbol}
           </span>
         </div>
+        {mode === 'deposit' && practice ? (
+          <p className="hint">
+            {symbol} is a test dollar with no value.{' '}
+            <button type="button" className="textlink" onClick={() => void mintTest()} disabled={busy} data-testid="mint">
+              Get 100 {symbol}
+            </button>
+          </p>
+        ) : null}
+        {mode === 'deposit' && !practice && practiceIndex !== undefined && walletBalance === 0n ? (
+          <p className="hint">
+            No {symbol} in this wallet?{' '}
+            <button type="button" className="textlink" onClick={() => choosePool(practiceIndex)} data-testid="practise">
+              Practise with test dollars
+            </button>
+          </p>
+        ) : null}
         {mode === 'withdraw' ? (
           <div className="field">
             <label htmlFor="to">Send to</label>

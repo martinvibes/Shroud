@@ -59,7 +59,7 @@ async function lastRulebook(): Promise<{ processor: Address; id: bigint } | unde
 const reuse = await lastRulebook();
 if (reuse) console.log('using the rulebook circuit from the last run: ' + reuse.id);
 const token = await deploy(c, TestUSDAbi, TestUSDBytecode);
-const deployment = await setup(c, { tokens: [{ symbol: 'tUSD', address: token }], ruleDelay: 60n, ruleProcessor: reuse?.processor, ruleId: reuse?.id }, (s) => console.log(s));
+const deployment = await setup(c, { tokens: [{ symbol: 'tUSD', address: token, test: true }], ruleDelay: 60n, ruleProcessor: reuse?.processor, ruleId: reuse?.id }, (s) => console.log(s));
 
 for (const a of process.argv.slice(2).map((s) => getAddress(s.toLowerCase()))) {
   await fund(a);

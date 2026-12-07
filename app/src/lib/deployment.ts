@@ -16,7 +16,8 @@ export type Deployment = {
   verifier: Address;
   payrollVerifier?: Address;
   rule: { processor: Address; id: number; gates: number };
-  pools: { symbol: string; token: Address; address: Address }[];
+  /** `test` marks the practice pool, whose token is a test dollar anyone can mint. */
+  pools: { symbol: string; token: Address; address: Address; test?: boolean }[];
   /** Set for a local fork only. */
   rpc?: string;
   /** Where the app is published on DeWEB, once it is. */

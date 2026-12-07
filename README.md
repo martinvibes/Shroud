@@ -62,6 +62,7 @@ A wallet keeps nothing in local storage. Every secret is derived from one wallet
 | Deposit, hidden payment, collect and withdraw with real proofs | Pass. |
 | A pay run with real proofs | 4 payments and a full run of 12 pass, each with one proof and one transaction. A run with one refused line pays nobody. |
 | Rulebook refusals | A payment over the threshold from an unverified sender, or without a memo, cannot be proved. |
+| The real USDT0 and USDG contracts, on a mainnet fork, through the mainnet deploy script: deposit, hidden payment, collect, withdraw, a refusal, a pay run and an audit | Passed for both. The pool receives exactly what is deposited, and a withdrawal arrives in full. |
 | Who can read an amount | The recipient and the auditor can. A different key cannot, including another person paid in the same run. |
 | Wallet recovery from chain state | The rebuilt balance matches, after single payments and after pay runs. |
 | The app in a real browser | A headless-browser run walks three people through the whole flow, including a pay run. It also passes against the production build on a plain static file server. |
@@ -127,7 +128,26 @@ node scripts/deploy.ts              # prints the plan and the cost, sends nothin
 node scripts/deploy.ts --broadcast  # tapes out the rulebook and deploys
 ```
 
-The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 25 million gas. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 23 million gas, which is under 0.001 OKB. The script stops before sending anything if the wallet cannot finish. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+
+Three pools are deployed: USDT0, USDG, and a **practice pool** for tUSD, a test dollar that anyone can mint and that has no value. The practice pool runs the same contract, verifiers and rulebook as the other two, so Shroud can be tried with nothing but gas. The app labels it as test dollars and has a button that mints 100.
+
+After deploying, check the deployment with real proofs and real transactions:
+
+```sh
+node scripts/live-check.ts              # prints the plan, sends nothing
+node scripts/live-check.ts --broadcast  # deposit, hidden payment, collect, withdraw, a refusal, a pay run, an audit
+```
+
+It uses the practice pool unless `--pool USDT0` or `--pool USDG` is given, and costs about 0.0006 OKB.
+
+The operator's actions are in one command. Each sends nothing without `--broadcast`:
+
+```sh
+node scripts/operator.ts status 0xAccount     # the pools, and one account's flags
+node scripts/operator.ts verify 0xAccount     # let an account send over the first threshold
+node scripts/operator.ts freeze 0xAccount     # also: unverify, unfreeze, pause, unpause
+```
 
 ## Put the app on DeWEB
 

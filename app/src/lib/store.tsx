@@ -15,7 +15,11 @@ const erc20 = parseAbi([
   'function balanceOf(address) view returns (uint256)',
   'function allowance(address owner, address spender) view returns (uint256)',
   'function approve(address spender, uint256 amount) returns (bool)',
+  'function mint(address to, uint256 amount)',
 ]);
+
+/** How many test dollars one press gives: 100, the most an account can deposit. */
+const TEST_MINT = 100_000_000n;
 
 /** Where a money movement is up to. */
 export type Stage = 'reading' | 'approving' | 'proving' | 'signing' | 'confirming' | 'done';
@@ -28,6 +32,12 @@ type Store = {
   symbol: string;
   poolIndex: number;
   choosePool(index: number): void;
+  /** True in the practice pool, whose token is a test dollar with no value. */
+  practice: boolean;
+  /** Where the practice pool is in the list, if this deployment has one. */
+  practiceIndex?: number;
+  /** Put 100 test dollars in the connected wallet. Only in the practice pool. */
+  mintTest(): Promise<void>;
   wallet?: Connected;
   /** True once the wallet has signed the key message in this session. */
   unlocked: boolean;
@@ -214,6 +224,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [wallet, pool, send, settle, refresh],
   );
 
+  const mintTest = useCallback(async () => {
+    if (!wallet || !pool || !entry?.test) return;
+    setBusy(true);
+    try {
+      await settle(await send({ address: pool.token, abi: erc20, functionName: 'mint', args: [wallet.address, TEST_MINT] }));
+      await refresh();
+      say('100 test dollars are in your wallet.');
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [wallet, pool, entry, send, settle, refresh, say]);
+
   const act = useCallback(
     async (opts: ActOptions, onStage: (s: Stage) => void): Promise<Receipt> => {
       if (!wallet || secret.current === undefined) throw new Error('Unlock your Shroud account first.');
@@ -259,12 +283,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return secretFromSignature(signature);
   }, [wallet]);
 
+  const practiceAt = deployment?.pools.findIndex((p) => p.test) ?? -1;
+  const practiceIndex = practiceAt === -1 ? undefined : practiceAt;
+
   const value = useMemo<Store>(
     () => ({
       pool,
       symbol: entry?.symbol ?? '',
       poolIndex,
       choosePool: setPoolIndex,
+      practice: entry?.test === true,
+      practiceIndex,
+      mintTest,
       wallet,
       unlocked,
       view,
@@ -283,7 +313,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       payRun,
       auditorSecret,
     }),
-    [pool, entry, poolIndex, wallet, unlocked, view, walletBalance, busy, error, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
+    [pool, entry, poolIndex, practiceIndex, mintTest, wallet, unlocked, view, walletBalance, busy, error, toast, say, connect, disconnect, unlock, register, refresh, deposit, act, payRun, auditorSecret],
   );
 
   // Warm the prover's circuit while the person reads the page.

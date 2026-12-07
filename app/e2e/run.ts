@@ -109,8 +109,11 @@ await a.getByRole('button', { name: 'Sign to unlock' }).waitFor();
 await shot(a, '03-unlock');
 await openAccount(a);
 
-step('Alice deposits 60');
+step('Alice gets 100 test dollars from the practice pool, then deposits 60');
 await a.goto(APP + '/?dev=' + aliceKey + '#/move');
+await a.getByText('In your wallet: 1,000.00').waitFor({ timeout: 30_000 });
+await a.getByTestId('mint').click();
+await a.getByText('In your wallet: 1,100.00').waitFor({ timeout: 60_000 });
 await a.getByRole('textbox', { name: 'Amount' }).fill('60');
 await shot(a, '04-deposit');
 await a.getByTestId('move').click();

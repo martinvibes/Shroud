@@ -77,7 +77,7 @@ export function App() {
           {deployment && deployment.pools.length > 1 ? (
             <div className="seg" role="group" aria-label="Stablecoin">
               {deployment.pools.map((p, i) => (
-                <button key={p.address} aria-pressed={i === poolIndex} onClick={() => choosePool(i)}>
+                <button key={p.address} aria-pressed={i === poolIndex} onClick={() => choosePool(i)} title={p.test ? 'Test dollars, no value. Free to mint, for trying Shroud.' : undefined}>
                   {p.symbol}
                 </button>
               ))}
