@@ -13,9 +13,12 @@ import { Rulebook } from './pages/Rulebook.tsx';
 import { Backdrop, type BackdropLook } from './components/Backdrop.tsx';
 import { ConnectDialog, Dock, Problem, ToastView, Token, WalletDialog, Wordmark, useRoute } from './ui.tsx';
 
-/** What sits behind the account pages. While developing, `?bg=veil`, `?bg=circuit` or `?bg=cloth` tries another. */
-const LOOK: BackdropLook = 'veil';
-const look: BackdropLook = (import.meta.env.DEV && (new URLSearchParams(window.location.search).get('bg') as BackdropLook | null)) || LOOK;
+/**
+ * What sits behind the pages: the folds of a dark sheet everywhere, and chip traces behind the
+ * rulebook, which is a chip. While developing, `?bg=veil`, `?bg=circuit` or `?bg=cloth` forces one.
+ */
+const forced = import.meta.env.DEV ? (new URLSearchParams(window.location.search).get('bg') as BackdropLook | null) : null;
+const lookFor = (path: string): BackdropLook => forced ?? (path === '/rulebook' ? 'circuit' : 'cloth');
 
 /** Pages that belong to an unlocked, registered account. Without a wallet they show the front page. */
 const ACCOUNT_PAGES = ['/', '/pay', '/pay/run', '/move'];
@@ -125,7 +128,7 @@ export function App() {
         <Landing onConnect={openConnect} />
       ) : (
         <div className="frame">
-          <Backdrop look={look} />
+          <Backdrop look={lookFor(path)} />
           <main className="page" key={path + (unlocked ? '1' : '0')}>
             {wallet && !gate ? <Problem text={error} onClose={dismiss} /> : null}
             {page}
