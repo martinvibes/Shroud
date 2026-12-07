@@ -4,7 +4,30 @@
 
 Everyone can see who you paid. Nobody can see how much.
 
-> **Status.** Built for X Layer TapeOut Accelerate. Everything below runs end to end on a fork of X Layer mainnet, against the real TapeOut factory and a real TapeOut processor. It is not deployed to mainnet yet: addresses will be added to `deployments/xlayer.json` when it is. Shroud is unaudited and its deposits are capped.
+> **Status.** Built for X Layer TapeOut Accelerate. **Live on X Layer mainnet** since 7 December 2026: open [shroud-three.vercel.app](https://shroud-three.vercel.app) and try it with nothing but gas, using the practice pool's test dollars. Shroud is unaudited and its deposits are capped.
+
+## Live on X Layer mainnet
+
+| What | Where |
+|---|---|
+| The app | [shroud-three.vercel.app](https://shroud-three.vercel.app) |
+| The rulebook | Circuit **1024** on TapeOut processor 222, [`0x60918C204F3c94630D3D793738Fc36293c8405D6`](https://www.oklink.com/xlayer/address/0x60918C204F3c94630D3D793738Fc36293c8405D6) |
+| USDT0 pool | [`0xaadea0db023b5d691260243a6e3747addf10ba53`](https://www.oklink.com/xlayer/address/0xaadea0db023b5d691260243a6e3747addf10ba53) |
+| USDG pool | [`0xed89d7e420d4145759e99e369774db34f68af244`](https://www.oklink.com/xlayer/address/0xed89d7e420d4145759e99e369774db34f68af244) |
+| Practice pool, for tUSD, a test dollar with no value | [`0x18ad8ab1f1427d6816162cba45c1d0a747b3e0bd`](https://www.oklink.com/xlayer/address/0x18ad8ab1f1427d6816162cba45c1d0a747b3e0bd) |
+| tUSD, which anyone can mint | [`0x2d2aa5058d09e2ba4e0c29ed197a402774cec354`](https://www.oklink.com/xlayer/address/0x2d2aa5058d09e2ba4e0c29ed197a402774cec354) |
+| Verifier, single payment | [`0x692c43b3379535682348df2b3b7b9ad7c0bc7264`](https://www.oklink.com/xlayer/address/0x692c43b3379535682348df2b3b7b9ad7c0bc7264) |
+| Verifier, pay run | [`0x14baaceb9d0f9d7f0df882daaa5be844c1569602`](https://www.oklink.com/xlayer/address/0x14baaceb9d0f9d7f0df882daaa5be844c1569602) |
+| Operator and auditor | [`0xb6e0fc55dd3eE5572799449DDB396a045B239A18`](https://www.oklink.com/xlayer/address/0xb6e0fc55dd3eE5572799449DDB396a045B239A18) |
+
+The same addresses are in [deployments/xlayer.json](deployments/xlayer.json), which the app is built from.
+
+Payments already on mainnet, all made by this project's own test wallets:
+
+- A hidden USDT0 payment: [`0x6d42b33a…e57d`](https://www.oklink.com/xlayer/tx/0x6d42b33a6dab2d1dbf6487500efe19c005851122d7f180757fa8ede7e8a1e57d). The transaction shows who paid whom and no amount.
+- A USDT0 pay run, two payments in one proof: [`0xe4f24e43…e4de`](https://www.oklink.com/xlayer/tx/0xe4f24e4338d913d7363fe70cfeea2c23969850daadde284a3f6a30066243e4de).
+- A payment sent from the published app, in test dollars: [`0xcc9a5623…4af4`](https://www.oklink.com/xlayer/tx/0xcc9a56232dd01966d6f8a6de180b78db8d3a07586676720ae266d09b92554af4).
+- A pay run sent from the published app, in test dollars: [`0x73be14aa…28ee`](https://www.oklink.com/xlayer/tx/0x73be14aa27e6d7530aeca3cfbd665da432d7ff771443d52585616906be0028ee).
 
 **中文简介。** Shroud 是 X Layer 上的保密稳定币支付：链上公开"谁付给谁"，但金额与余额保密；指定的审计密钥可以解密每一笔金额，因此它是"保密"而不是"匿名"。支付必须通过一份公开的规则手册，这份规则手册是一个存放在 X Layer 上的 TapeOut 电路（15 个 NAND 门）。每笔支付都附带一个零知识证明，证明正是这个链上电路对不公开的事实给出了"允许"。支持批量发薪：一个证明、一笔交易最多向 12 个账户付款，每个收款人只能看到自己的金额。
 
@@ -63,6 +86,9 @@ A wallet keeps nothing in local storage. Every secret is derived from one wallet
 | A pay run with real proofs | 4 payments and a full run of 12 pass, each with one proof and one transaction. A run with one refused line pays nobody. |
 | Rulebook refusals | A payment over the threshold from an unverified sender, or without a memo, cannot be proved. |
 | The real USDT0 and USDG contracts, on a mainnet fork, through the mainnet deploy script: deposit, hidden payment, collect, withdraw, a refusal, a pay run and an audit | Passed for both. The pool receives exactly what is deposited, and a withdrawal arrives in full. |
+| **On X Layer mainnet**, the practice pool: deposit, hidden payment, collect, withdraw, a refusal, the same payment allowed once verified, a pay run and an audit | Passed, for 0.0004 OKB in gas. |
+| **On X Layer mainnet**, the USDT0 pool with real USDT0: deposit, hidden payment, collect, withdraw, a pay run and an audit | Passed. The pool received exactly the deposit and the withdrawal arrived in full. |
+| **The published app on mainnet**, driven in a headless browser with a wallet injected the way an extension injects one (`node e2e/live.ts` in `app/`) | A new wallet connects, opens an account, mints test dollars, deposits, is warned about a payment the rulebook would refuse, pays, sends a pay run, and is refused the auditor view. The operator's wallet collects and reads every amount as auditor. |
 | Who can read an amount | The recipient and the auditor can. A different key cannot, including another person paid in the same run. |
 | Wallet recovery from chain state | The rebuilt balance matches, after single payments and after pay runs. |
 | The app in a real browser | A headless-browser run walks three people through the whole flow, including a pay run. It also passes against the production build on a plain static file server. |
@@ -128,7 +154,7 @@ node scripts/deploy.ts              # prints the plan and the cost, sends nothin
 node scripts/deploy.ts --broadcast  # tapes out the rulebook and deploys
 ```
 
-The deployer needs about 0.02 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 23 million gas, which is under 0.001 OKB. The script stops before sending anything if the wallet cannot finish. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
+The deployer needs about 0.02 OKB; the deployment above cost 0.0117 OKB. Taping out the rulebook costs about 0.011 OKB on a processor that sells transistors for OKB. The rest is gas for two verifiers, their two shared libraries and the pools: about 23 million gas, which is under 0.001 OKB. The script stops before sending anything if the wallet cannot finish. The deployer wallet becomes the pool operator, and its signature over a fixed message derives the auditor key, so there is no key file to store.
 
 Three pools are deployed: USDT0, USDG, and a **practice pool** for tUSD, a test dollar that anyone can mint and that has no value. The practice pool runs the same contract, verifiers and rulebook as the other two, so Shroud can be tried with nothing but gas. The app labels it as test dollars and has a button that mints 100.
 
@@ -139,7 +165,7 @@ node scripts/live-check.ts              # prints the plan, sends nothing
 node scripts/live-check.ts --broadcast  # deposit, hidden payment, collect, withdraw, a refusal, a pay run, an audit
 ```
 
-It uses the practice pool unless `--pool USDT0` or `--pool USDG` is given, and costs about 0.0006 OKB.
+It uses the practice pool unless `--pool USDT0` or `--pool USDG` is given, and costs about 0.0006 OKB. A real pool needs the operator's wallet to hold 12 of its token; with less, add `--deposit 1` (or any amount from 0.2) and the payments shrink to fit.
 
 The operator's actions are in one command. Each sends nothing without `--broadcast`:
 
