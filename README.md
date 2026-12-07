@@ -314,8 +314,14 @@ node scripts/operator.ts verify 0xAccount     # let an account send over the fir
 node scripts/operator.ts freeze 0xAccount     # also: unverify, unfreeze, pause, unpause
 ```
 
-**The web app.** `VITE_DEPLOYMENT=xlayer pnpm --filter @shroud/app build` writes static files to `app/dist`. Any static
-host works. `app/public/vercel.json` sets the two headers that let the prover use every core.
+**The web app.** `pnpm build` at the root writes the mainnet build to `dist`: static files that any host can serve. No
+environment variables and no secrets are needed.
+
+The repository is set up for hosts that build with [Railpack](https://railpack.com), such as Vercy and Railway: connect
+the repository and push. Railpack sees a Vite site (the root `vite` dependency and the words `vite build` in the build
+script are what it looks for), runs the script, and serves `dist` with Caddy using the [`Caddyfile`](Caddyfile) at the
+root. [`railpack.json`](railpack.json) pins Node 22. The Caddyfile, like `app/public/vercel.json`, sets the two headers
+that let the prover use every core; without them the app still works, on one thread.
 
 **DeWEB.** `node scripts/deweb.ts --build` prints the upload plan, and `--broadcast` publishes the app into the rulebook
 circuit's own container: about 13.4 MB in about 565 transactions, 0.08 OKB to open the container and about 0.06 OKB in
