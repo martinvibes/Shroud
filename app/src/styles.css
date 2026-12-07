@@ -2455,6 +2455,48 @@ button.cover:hover {
   }
 }
 
+/* On a phone the pool switcher keeps the chosen pool's name and shows the others as their marks. */
+@media (max-width: 640px) {
+  .top .seg {
+    padding: 3px;
+  }
+  .top .seg button {
+    padding: 6px 5px;
+  }
+  .top .seg button[aria-pressed='true'] {
+    padding: 6px 10px 6px 7px;
+    gap: 5px;
+    font-size: 0.8125rem;
+  }
+  .top .seg button[aria-pressed='false'] {
+    gap: 0;
+    font-size: 0;
+  }
+  .top-end {
+    gap: 6px;
+  }
+  .top .btn.small {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .top .seg button {
+    padding: 6px 3px;
+  }
+  .top .seg button[aria-pressed='true'] {
+    padding: 6px 8px 6px 6px;
+  }
+  .top .btn.small {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .top .pill.addr {
+    padding: 0 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
